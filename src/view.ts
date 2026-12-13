@@ -33,6 +33,7 @@ export class EPUBViewerView extends FileView {
   private percentInfoEl!: HTMLElement;
   private scrubberEl!: HTMLInputElement;
   private tocDrawerEl!: HTMLElement;
+  private tocCoverEl!: HTMLImageElement;
   private tocListEl!: HTMLElement;
   private appearancePanelEl!: HTMLElement;
   private prevChevronEl!: HTMLButtonElement;
@@ -140,7 +141,7 @@ export class EPUBViewerView extends FileView {
 
     this.scrubberEl = this.bottomBarEl.createEl("input", {
       cls: "ev-scrubber",
-      attr: { type: "range", min: "0", max: "1000", value: "0", "aria-label": "Book progress" }
+      attr: { type: "range", min: "0", max: "1000", value: "0" }
     });
     this.scrubberEl.addEventListener("change", () => {
       this.onScrub(Number(this.scrubberEl.value) / 1000);
@@ -149,7 +150,12 @@ export class EPUBViewerView extends FileView {
     // 5. Slide-over Table of Contents Drawer
     this.tocDrawerEl = this.rootEl.createDiv({ cls: "ev-toc-drawer" });
     const tocHeader = this.tocDrawerEl.createDiv({ cls: "ev-drawer-header" });
-    tocHeader.createSpan({ cls: "ev-drawer-title", text: "Contents" });
+    const tocTitleGroup = tocHeader.createDiv({ cls: "ev-drawer-title-group" });
+    this.tocCoverEl = tocTitleGroup.createEl("img", {
+      cls: "ev-toc-cover",
+      attr: { alt: "Book cover", hidden: "true" }
+    });
+    tocTitleGroup.createSpan({ cls: "ev-drawer-title", text: "Contents" });
     const tocCloseBtn = tocHeader.createEl("button", {
       cls: "ev-icon-btn",
       attr: { "aria-label": "Close Contents", type: "button" }
@@ -190,6 +196,13 @@ export class EPUBViewerView extends FileView {
       const buffer = await this.app.vault.readBinary(file);
       this.book = new EpubBook(buffer);
       this.titleEl.setText(this.book.metadata.title || file.basename);
+      if (this.book.coverDataUri) {
+        this.tocCoverEl.src = this.book.coverDataUri;
+        this.tocCoverEl.removeAttribute("hidden");
+      } else {
+        this.tocCoverEl.removeAttribute("src");
+        this.tocCoverEl.setAttribute("hidden", "true");
+      }
       this.renderToc();
 
       const saved = this.plugin.getBookPosition(file.path);

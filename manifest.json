@@ -1,7 +1,7 @@
 {
   "id": "pure-epub",
   "name": "Pure EPUB",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "minAppVersion": "1.4.0",
   "description": "Clean, Apple Books & Readest-inspired EPUB reader that respects publisher CSS and embedded fonts.",
   "author": "Steve Sorensen",

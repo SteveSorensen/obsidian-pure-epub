@@ -128,6 +128,7 @@ export class EpubBook {
   private manifestByPath: Map<string, { id: string; mediaType: string }> = new Map();
 
   public metadata: EpubMetadata = { title: "Untitled", creator: "", language: "en" };
+  public coverDataUri: string | null = null;
   public spine: SpineItem[] = [];
   public toc: TocItem[] = [];
   private opfDir = "";
@@ -212,6 +213,18 @@ export class EpubBook {
     // 3. Manifest
     let navPath = "";
     let ncxPath = "";
+    let coverPath = "";
+    let fallbackCoverPath = "";
+
+    // Check EPUB2 <meta name="cover" content="id" />
+    let metaCoverId = "";
+    for (const meta of getElementsByLocalName(opfDoc, "meta")) {
+      if ((meta.getAttribute("name") || "").toLowerCase() === "cover") {
+        metaCoverId = meta.getAttribute("content") || "";
+        break;
+      }
+    }
+
     const items = getElementsByLocalName(opfDoc, "item");
     for (const item of items) {
       const id = item.getAttribute("id") || "";
@@ -224,13 +237,31 @@ export class EpubBook {
       this.manifestById.set(id, { path: resolved, mediaType, properties });
       this.manifestByPath.set(resolved, { id, mediaType });
 
-      if (properties.split(/\s+/).includes("nav")) {
+      const propList = properties.split(/\s+/);
+      if (propList.includes("nav")) {
         navPath = resolved;
+      }
+      if (propList.includes("cover-image")) {
+        coverPath = resolved;
+      }
+      if (!fallbackCoverPath && mediaType.startsWith("image/") && /cover/i.test(`${id} ${href}`)) {
+        fallbackCoverPath = resolved;
       }
       if (mediaType === "application/x-dtbncx+xml" || resolved.toLowerCase().endsWith(".ncx")) {
         ncxPath = resolved;
       }
     }
+
+    if (!coverPath && metaCoverId && this.manifestById.has(metaCoverId)) {
+      const metaEntry = this.manifestById.get(metaCoverId)!;
+      if (metaEntry.mediaType.startsWith("image/")) {
+        coverPath = metaEntry.path;
+      }
+    }
+    if (!coverPath) {
+      coverPath = fallbackCoverPath;
+    }
+    this.coverDataUri = coverPath ? this.getDataUri(coverPath) : null;
 
     // 4. Spine
     const spineEl = getElementsByLocalName(opfDoc, "spine")[0];
