@@ -10,21 +10,46 @@ export interface ThemePalette {
   isDark: boolean;
 }
 
-export function resolveThemePalette(theme: ReaderSettings["theme"], obsidianIsDark: boolean): ThemePalette {
-  const effective = theme === "auto" ? (obsidianIsDark ? "dark" : "light") : theme;
-  switch (effective) {
+export interface ObsidianColors {
+  bg: string;
+  fg: string;
+  muted: string;
+  link: string;
+}
+
+export function resolveThemePalette(
+  theme: ReaderSettings["theme"],
+  obsidianIsDark: boolean,
+  obsidianColors?: ObsidianColors
+): ThemePalette {
+  if (theme === "auto") {
+    const fallbackBg = obsidianIsDark ? "#1e1e1e" : "#ffffff";
+    const fallbackFg = obsidianIsDark ? "#dcddde" : "#222222";
+    const fallbackMuted = obsidianIsDark ? "#999999" : "#666666";
+    const fallbackLink = obsidianIsDark ? "#7aa2f7" : "#0066cc";
+    return {
+      bg: obsidianColors?.bg || fallbackBg,
+      fg: obsidianColors?.fg || fallbackFg,
+      muted: obsidianColors?.muted || fallbackMuted,
+      link: obsidianColors?.link || fallbackLink,
+      border: obsidianIsDark ? "rgba(255, 255, 255, 0.12)" : "rgba(0, 0, 0, 0.1)",
+      isDark: obsidianIsDark
+    };
+  }
+
+  switch (theme) {
     case "sepia":
       return {
-        bg: "#f8f1e3",
-        fg: "#382c1e",
-        muted: "#7a6855",
+        bg: "#efe3cc",
+        fg: "#3b2d1f",
+        muted: "#7a6650",
         link: "#8b5426",
-        border: "rgba(56, 44, 30, 0.14)",
+        border: "rgba(59, 45, 31, 0.16)",
         isDark: false
       };
     case "dark":
       return {
-        bg: "#1c1c1e",
+        bg: "#1e1e20",
         fg: "#e5e5e7",
         muted: "#98989f",
         link: "#6ea8fe",
@@ -43,11 +68,11 @@ export function resolveThemePalette(theme: ReaderSettings["theme"], obsidianIsDa
     case "light":
     default:
       return {
-        bg: "#fbfbfa",
+        bg: "#f9f6ee",
         fg: "#1d1d1f",
         muted: "#6e6e73",
         link: "#0066cc",
-        border: "rgba(0, 0, 0, 0.1)",
+        border: "rgba(29, 29, 31, 0.11)",
         isDark: false
       };
   }

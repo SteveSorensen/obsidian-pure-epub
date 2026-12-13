@@ -215,8 +215,26 @@ export class EPUBViewerView extends FileView {
     return document.body.classList.contains("theme-dark");
   }
 
+  private getObsidianColors() {
+    const cs = getComputedStyle(document.body);
+    return {
+      bg: cs.getPropertyValue("--background-primary").trim(),
+      fg: cs.getPropertyValue("--text-normal").trim(),
+      muted: cs.getPropertyValue("--text-muted").trim(),
+      link: cs.getPropertyValue("--text-accent").trim()
+    };
+  }
+
+  private resolvePalette() {
+    return resolveThemePalette(
+      this.plugin.settings.theme,
+      this.isObsidianDark(),
+      this.getObsidianColors()
+    );
+  }
+
   private applyChromeTheme(): void {
-    const palette = resolveThemePalette(this.plugin.settings.theme, this.isObsidianDark());
+    const palette = this.resolvePalette();
     this.rootEl.style.setProperty("--ev-bg", palette.bg);
     this.rootEl.style.setProperty("--ev-fg", palette.fg);
     this.rootEl.style.setProperty("--ev-muted", palette.muted);
@@ -235,7 +253,7 @@ export class EPUBViewerView extends FileView {
     this.chapterProgress = opts?.goToEnd ? 1 : opts?.initialProgress ?? 0;
 
     const chapter = this.book.renderChapter(clamped);
-    const palette = resolveThemePalette(this.plugin.settings.theme, this.isObsidianDark());
+    const palette = this.resolvePalette();
     this.applyChromeTheme();
 
     const chapterLabel = this.book.getChapterLabel(clamped);
@@ -334,7 +352,7 @@ export class EPUBViewerView extends FileView {
   }
 
   private pushStyleUpdate(): void {
-    const palette = resolveThemePalette(this.plugin.settings.theme, this.isObsidianDark());
+    const palette = this.resolvePalette();
     this.applyChromeTheme();
     const overrideCss = buildOverrideCss(this.plugin.settings, palette);
     this.postToFrame({

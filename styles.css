@@ -381,41 +381,41 @@
   gap: 5px;
 }
 
-.ev-theme-swatch {
-  height: 28px;
+.ev-appearance-panel button.ev-theme-swatch {
+  height: 30px;
   border-radius: 7px;
   border: 1.5px solid var(--ev-border);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
   padding: 0;
   box-shadow: none !important;
   transition: border-color 140ms ease, transform 120ms ease;
 }
 
-.ev-swatch-auto {
-  background: linear-gradient(135deg, #fbfbfa 50%, #1c1c1e 50%);
-  color: #666;
+.ev-appearance-panel button.ev-swatch-auto {
+  background-color: var(--background-secondary) !important;
+  color: var(--text-normal) !important;
 }
-.ev-swatch-light {
-  background: #fbfbfa;
-  color: #1d1d1f;
+.ev-appearance-panel button.ev-swatch-light {
+  background-color: #f9f6ee !important;
+  color: #1d1d1f !important;
 }
-.ev-swatch-sepia {
-  background: #f8f1e3;
-  color: #382c1e;
+.ev-appearance-panel button.ev-swatch-sepia {
+  background-color: #efe3cc !important;
+  color: #3b2d1f !important;
 }
-.ev-swatch-dark {
-  background: #1c1c1e;
-  color: #e5e5e7;
+.ev-appearance-panel button.ev-swatch-dark {
+  background-color: #1e1e20 !important;
+  color: #e5e5e7 !important;
 }
-.ev-swatch-black {
-  background: #000000;
-  color: #d8d8dc;
+.ev-appearance-panel button.ev-swatch-black {
+  background-color: #000000 !important;
+  color: #d8d8dc !important;
 }
 
-.ev-theme-swatch.is-active {
-  border-color: var(--interactive-accent);
+.ev-appearance-panel button.ev-theme-swatch.is-active {
+  border-color: var(--interactive-accent) !important;
   box-shadow: 0 0 0 1px var(--interactive-accent) !important;
 }
 
