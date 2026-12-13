@@ -1,0 +1,496 @@
+/* Pure EPUB — Apple Books & Readest-inspired clean reading chrome */
+
+.ev-view-content {
+  padding: 0 !important;
+  overflow: hidden !important;
+  height: 100%;
+  width: 100%;
+  position: relative;
+}
+
+.ev-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background-color: var(--ev-bg, var(--background-primary));
+  color: var(--ev-fg, var(--text-normal));
+  overflow: hidden;
+  outline: none;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-interface);
+}
+
+.ev-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.ev-iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
+  background: transparent;
+}
+
+/* Invisible hover trigger at very top */
+.ev-hover-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 18px;
+  z-index: 15;
+}
+
+/* Edge hover zones & subtle page-turn chevrons */
+.ev-edge-zone {
+  position: absolute;
+  top: 56px;
+  bottom: 56px;
+  width: 44px;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+.ev-edge-left {
+  left: 0;
+}
+
+.ev-edge-right {
+  right: 0;
+}
+
+.ev-root.ev-scrolled-mode .ev-edge-zone {
+  display: none;
+}
+
+.ev-chevron {
+  width: 36px;
+  height: 52px;
+  border-radius: 12px;
+  border: 1px solid var(--ev-border, rgba(0, 0, 0, 0.08));
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: var(--ev-fg, #1d1d1f);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transform: scale(0.95);
+  transition: opacity 180ms ease, transform 180ms ease, background 150ms ease;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  padding: 0;
+}
+
+.ev-root.ev-dark .ev-chevron {
+  background: rgba(36, 36, 38, 0.76);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+.ev-edge-zone:hover .ev-chevron {
+  opacity: 0.92;
+  transform: scale(1);
+}
+
+.ev-chevron:hover {
+  opacity: 1 !important;
+}
+
+/* Floating frosted-glass Top Bar (hidden by default) */
+.ev-topbar {
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  right: 16px;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--ev-border, rgba(0, 0, 0, 0.08));
+  background: rgba(250, 250, 249, 0.84);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  z-index: 20;
+  opacity: 0;
+  transform: translateY(-10px);
+  pointer-events: none;
+  transition: opacity 200ms ease, transform 200ms ease;
+}
+
+.ev-root.ev-dark .ev-topbar,
+.ev-root.ev-dark .ev-bottombar,
+.ev-root.ev-dark .ev-appearance-panel,
+.ev-root.ev-dark .ev-toc-drawer {
+  background: rgba(30, 30, 32, 0.88);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
+}
+
+.ev-root.ev-hud-visible .ev-topbar,
+.ev-topbar:hover {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.ev-topbar-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.ev-topbar-title-wrap {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.ev-book-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ev-fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ev-chapter-subtitle {
+  font-size: 11px;
+  color: var(--ev-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
+.ev-icon-btn {
+  height: 30px;
+  min-width: 30px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ev-fg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 140ms ease;
+  box-shadow: none !important;
+}
+
+.ev-icon-btn:hover {
+  background: rgba(128, 128, 128, 0.14);
+}
+
+.ev-aa-btn {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+/* Floating Bottom Scrubber Bar (hidden by default) */
+.ev-bottombar {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translate(-50%, 10px);
+  width: min(460px, calc(100% - 32px));
+  padding: 10px 16px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--ev-border, rgba(0, 0, 0, 0.08));
+  background: rgba(250, 250, 249, 0.86);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
+  z-index: 20;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease, transform 200ms ease;
+}
+
+.ev-root.ev-hud-visible .ev-bottombar {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+
+.ev-bottom-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11.5px;
+  color: var(--ev-muted);
+  margin-bottom: 6px;
+}
+
+.ev-scrubber,
+.ev-slider {
+  width: 100%;
+  height: 4px;
+  cursor: pointer;
+  accent-color: var(--interactive-accent);
+  margin: 0;
+}
+
+/* Slide-over Table of Contents Drawer */
+.ev-toc-drawer {
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 12px;
+  width: min(300px, calc(100% - 24px));
+  border-radius: 14px;
+  border: 1px solid var(--ev-border, rgba(0, 0, 0, 0.1));
+  background: rgba(250, 250, 249, 0.94);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.14);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(calc(-100% - 24px));
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+}
+
+.ev-toc-drawer.is-open {
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.ev-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 12px 10px 16px;
+  border-bottom: 1px solid var(--ev-border);
+}
+
+.ev-drawer-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ev-fg);
+}
+
+.ev-toc-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.ev-toc-item {
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  color: var(--ev-fg);
+  font-size: 13px;
+  line-height: 1.35;
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: block;
+  box-shadow: none !important;
+  transition: background 120ms ease;
+}
+
+.ev-toc-item:hover {
+  background: rgba(128, 128, 128, 0.12);
+}
+
+.ev-toc-item.is-active {
+  background: rgba(128, 128, 128, 0.18);
+  font-weight: 600;
+}
+
+/* Apple Books / Readest Appearance Popover */
+.ev-appearance-panel {
+  position: absolute;
+  top: 64px;
+  right: 16px;
+  width: 288px;
+  max-height: calc(100% - 88px);
+  overflow-y: auto;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--ev-border, rgba(0, 0, 0, 0.1));
+  background: rgba(250, 250, 249, 0.94);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.16);
+  z-index: 30;
+  opacity: 0;
+  transform: translateY(-8px) scale(0.98);
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.ev-appearance-panel.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.ev-panel-section {
+  margin-bottom: 13px;
+}
+
+.ev-panel-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ev-muted);
+  margin-bottom: 6px;
+  letter-spacing: 0.01em;
+}
+
+.ev-slider-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.ev-slider-header .ev-panel-label {
+  margin-bottom: 0;
+}
+
+.ev-slider-value {
+  font-size: 11.5px;
+  color: var(--ev-fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.ev-theme-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+
+.ev-theme-swatch {
+  height: 28px;
+  border-radius: 7px;
+  border: 1.5px solid var(--ev-border);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 0;
+  box-shadow: none !important;
+  transition: border-color 140ms ease, transform 120ms ease;
+}
+
+.ev-swatch-auto {
+  background: linear-gradient(135deg, #fbfbfa 50%, #1c1c1e 50%);
+  color: #666;
+}
+.ev-swatch-light {
+  background: #fbfbfa;
+  color: #1d1d1f;
+}
+.ev-swatch-sepia {
+  background: #f8f1e3;
+  color: #382c1e;
+}
+.ev-swatch-dark {
+  background: #1c1c1e;
+  color: #e5e5e7;
+}
+.ev-swatch-black {
+  background: #000000;
+  color: #d8d8dc;
+}
+
+.ev-theme-swatch.is-active {
+  border-color: var(--interactive-accent);
+  box-shadow: 0 0 0 1px var(--interactive-accent) !important;
+}
+
+.ev-segmented {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 9px;
+  background: rgba(128, 128, 128, 0.12);
+}
+
+.ev-mt-sm {
+  margin-top: 6px;
+}
+
+.ev-seg-btn {
+  flex: 1;
+  height: 26px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ev-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 0 6px;
+  box-shadow: none !important;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.ev-seg-btn.is-active {
+  background: var(--ev-bg);
+  color: var(--ev-fg);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12) !important;
+}
+
+.ev-select {
+  width: 100%;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--ev-border);
+  background: var(--ev-bg);
+  color: var(--ev-fg);
+  font-size: 12.5px;
+  padding: 0 8px;
+  cursor: pointer;
+}
+
+.ev-panel-footer {
+  padding-top: 8px;
+  border-top: 1px solid var(--ev-border);
+}
+
+.ev-reset-btn {
+  width: 100%;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--ev-border);
+  background: transparent;
+  color: var(--ev-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: none !important;
+  transition: color 140ms ease, background 140ms ease;
+}
+
+.ev-reset-btn:hover {
+  color: var(--ev-fg);
+  background: rgba(128, 128, 128, 0.1);
+}
+
+.ev-error {
+  padding: 32px;
+  max-width: 520px;
+  margin: 40px auto;
+  color: var(--text-normal);
+}

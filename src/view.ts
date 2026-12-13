@@ -1,0 +1,719 @@
+import { FileView, TFile, WorkspaceLeaf, setIcon } from "obsidian";
+import { EpubBook } from "./epub";
+import { buildChapterSrcdoc, buildOverrideCss, resolveThemePalette } from "./reader-frame";
+import {
+  ColumnMode,
+  DEFAULT_SETTINGS,
+  FONT_PRESET_STACKS,
+  FontPreset,
+  ReaderLayout,
+  ReaderSettings,
+  ReaderTheme,
+  TocItem
+} from "./types";
+import type EPUBViewerPlugin from "./main";
+
+export const EPUB_VIEW_TYPE = "pure-epub-view";
+
+export class EPUBViewerView extends FileView {
+  private plugin: EPUBViewerPlugin;
+  private book: EpubBook | null = null;
+  private spineIndex = 0;
+  private chapterProgress = 0;
+  private currentPage = 0;
+  private totalPages = 1;
+
+  private rootEl!: HTMLElement;
+  private iframeEl!: HTMLIFrameElement;
+  private topBarEl!: HTMLElement;
+  private bottomBarEl!: HTMLElement;
+  private titleEl!: HTMLElement;
+  private subtitleEl!: HTMLElement;
+  private pageInfoEl!: HTMLElement;
+  private percentInfoEl!: HTMLElement;
+  private scrubberEl!: HTMLInputElement;
+  private tocDrawerEl!: HTMLElement;
+  private tocListEl!: HTMLElement;
+  private appearancePanelEl!: HTMLElement;
+  private prevChevronEl!: HTMLButtonElement;
+  private nextChevronEl!: HTMLButtonElement;
+
+  private hudVisible = false;
+  private tocOpen = false;
+  private appearanceOpen = false;
+  private messageHandler: (e: MessageEvent) => void;
+  private keyHandler: (e: KeyboardEvent) => void;
+  private themeObserver: MutationObserver | null = null;
+
+  constructor(leaf: WorkspaceLeaf, plugin: EPUBViewerPlugin) {
+    super(leaf);
+    this.plugin = plugin;
+    this.messageHandler = this.onFrameMessage.bind(this);
+    this.keyHandler = this.onKeyDown.bind(this);
+  }
+
+  getViewType(): string {
+    return EPUB_VIEW_TYPE;
+  }
+
+  getDisplayText(): string {
+    if (this.book?.metadata.title) return this.book.metadata.title;
+    return this.file ? this.file.basename : "Pure EPUB";
+  }
+
+  getIcon(): string {
+    return "book-open";
+  }
+
+  async onOpen(): Promise<void> {
+    this.contentEl.empty();
+    this.contentEl.addClass("ev-view-content");
+
+    this.rootEl = this.contentEl.createDiv({ cls: "ev-root" });
+    this.rootEl.setAttribute("tabindex", "0");
+
+    // 1. Reading Stage (iframe fills 100%)
+    const stageEl = this.rootEl.createDiv({ cls: "ev-stage" });
+    this.iframeEl = stageEl.createEl("iframe", { cls: "ev-iframe" });
+    this.iframeEl.setAttribute("sandbox", "allow-scripts allow-same-origin");
+
+    // 2. Invisible hover trigger zones for Apple Books / Readest feel
+    const topHoverZone = this.rootEl.createDiv({ cls: "ev-hover-top" });
+    topHoverZone.addEventListener("mouseenter", () => this.showHudTemporary());
+
+    // Left / Right edge hover chevrons
+    const leftZone = this.rootEl.createDiv({ cls: "ev-edge-zone ev-edge-left" });
+    this.prevChevronEl = leftZone.createEl("button", {
+      cls: "ev-chevron",
+      attr: { "aria-label": "Previous page", type: "button" }
+    });
+    setIcon(this.prevChevronEl, "chevron-left");
+    this.prevChevronEl.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.prevPage();
+    });
+
+    const rightZone = this.rootEl.createDiv({ cls: "ev-edge-zone ev-edge-right" });
+    this.nextChevronEl = rightZone.createEl("button", {
+      cls: "ev-chevron",
+      attr: { "aria-label": "Next page", type: "button" }
+    });
+    setIcon(this.nextChevronEl, "chevron-right");
+    this.nextChevronEl.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.nextPage();
+    });
+
+    // 3. Floating Frosted-Glass Top Bar
+    this.topBarEl = this.rootEl.createDiv({ cls: "ev-topbar" });
+    const topLeft = this.topBarEl.createDiv({ cls: "ev-topbar-group" });
+    const tocBtn = topLeft.createEl("button", {
+      cls: "ev-icon-btn",
+      attr: { "aria-label": "Table of Contents", title: "Table of Contents (T)", type: "button" }
+    });
+    setIcon(tocBtn, "list");
+    tocBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.toggleToc();
+    });
+
+    const topCenter = this.topBarEl.createDiv({ cls: "ev-topbar-title-wrap" });
+    this.titleEl = topCenter.createDiv({ cls: "ev-book-title" });
+    this.subtitleEl = topCenter.createDiv({ cls: "ev-chapter-subtitle" });
+
+    const topRight = this.topBarEl.createDiv({ cls: "ev-topbar-group" });
+    const aaBtn = topRight.createEl("button", {
+      cls: "ev-icon-btn ev-aa-btn",
+      text: "Aa",
+      attr: { "aria-label": "Appearance & Typography", title: "Appearance (A)", type: "button" }
+    });
+    aaBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.toggleAppearance();
+    });
+
+    // 4. Floating Frosted-Glass Bottom Scrubber Bar
+    this.bottomBarEl = this.rootEl.createDiv({ cls: "ev-bottombar" });
+    const metaRow = this.bottomBarEl.createDiv({ cls: "ev-bottom-meta" });
+    this.pageInfoEl = metaRow.createSpan({ cls: "ev-page-info", text: "" });
+    this.percentInfoEl = metaRow.createSpan({ cls: "ev-percent-info", text: "0%" });
+
+    this.scrubberEl = this.bottomBarEl.createEl("input", {
+      cls: "ev-scrubber",
+      attr: { type: "range", min: "0", max: "1000", value: "0", "aria-label": "Book progress" }
+    });
+    this.scrubberEl.addEventListener("change", () => {
+      this.onScrub(Number(this.scrubberEl.value) / 1000);
+    });
+
+    // 5. Slide-over Table of Contents Drawer
+    this.tocDrawerEl = this.rootEl.createDiv({ cls: "ev-toc-drawer" });
+    const tocHeader = this.tocDrawerEl.createDiv({ cls: "ev-drawer-header" });
+    tocHeader.createSpan({ cls: "ev-drawer-title", text: "Contents" });
+    const tocCloseBtn = tocHeader.createEl("button", {
+      cls: "ev-icon-btn",
+      attr: { "aria-label": "Close Contents", type: "button" }
+    });
+    setIcon(tocCloseBtn, "x");
+    tocCloseBtn.addEventListener("click", () => this.setTocOpen(false));
+    this.tocListEl = this.tocDrawerEl.createDiv({ cls: "ev-toc-list" });
+
+    // 6. Apple Books / Readest Appearance Popover
+    this.appearancePanelEl = this.rootEl.createDiv({ cls: "ev-appearance-panel" });
+    this.buildAppearancePanel();
+
+    // Global listeners
+    window.addEventListener("message", this.messageHandler);
+    this.rootEl.addEventListener("keydown", this.keyHandler);
+
+    // Watch Obsidian light/dark mode switches when theme === "auto"
+    this.themeObserver = new MutationObserver(() => {
+      if (this.plugin.settings.theme === "auto") {
+        this.pushStyleUpdate();
+      }
+    });
+    this.themeObserver.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+
+    this.applyChromeTheme();
+  }
+
+  async onClose(): Promise<void> {
+    window.removeEventListener("message", this.messageHandler);
+    this.rootEl?.removeEventListener("keydown", this.keyHandler);
+    this.themeObserver?.disconnect();
+    this.themeObserver = null;
+    this.book = null;
+  }
+
+  async onLoadFile(file: TFile): Promise<void> {
+    try {
+      const buffer = await this.app.vault.readBinary(file);
+      this.book = new EpubBook(buffer);
+      this.titleEl.setText(this.book.metadata.title || file.basename);
+      this.renderToc();
+
+      const saved = this.plugin.getBookPosition(file.path);
+      const startSpine = saved
+        ? Math.max(0, Math.min(this.book.spine.length - 1, saved.spineIndex))
+        : 0;
+      const startProgress = saved ? saved.progress : 0;
+
+      this.loadChapter(startSpine, { initialProgress: startProgress });
+    } catch (err) {
+      this.contentEl.empty();
+      const errBox = this.contentEl.createDiv({ cls: "ev-error" });
+      errBox.createEl("h3", { text: "Could not open EPUB" });
+      errBox.createEl("p", { text: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  async onUnloadFile(_file: TFile): Promise<void> {
+    this.book = null;
+  }
+
+  private isObsidianDark(): boolean {
+    return document.body.classList.contains("theme-dark");
+  }
+
+  private applyChromeTheme(): void {
+    const palette = resolveThemePalette(this.plugin.settings.theme, this.isObsidianDark());
+    this.rootEl.style.setProperty("--ev-bg", palette.bg);
+    this.rootEl.style.setProperty("--ev-fg", palette.fg);
+    this.rootEl.style.setProperty("--ev-muted", palette.muted);
+    this.rootEl.style.setProperty("--ev-border", palette.border);
+    this.rootEl.toggleClass("ev-dark", palette.isDark);
+    this.rootEl.toggleClass("ev-scrolled-mode", this.plugin.settings.layout === "scrolled");
+  }
+
+  private loadChapter(
+    index: number,
+    opts?: { initialProgress?: number; initialFragment?: string | null; goToEnd?: boolean }
+  ): void {
+    if (!this.book || this.book.spine.length === 0) return;
+    const clamped = Math.max(0, Math.min(this.book.spine.length - 1, index));
+    this.spineIndex = clamped;
+    this.chapterProgress = opts?.goToEnd ? 1 : opts?.initialProgress ?? 0;
+
+    const chapter = this.book.renderChapter(clamped);
+    const palette = resolveThemePalette(this.plugin.settings.theme, this.isObsidianDark());
+    this.applyChromeTheme();
+
+    const chapterLabel = this.book.getChapterLabel(clamped);
+    this.subtitleEl.setText(chapterLabel !== this.book.metadata.title ? chapterLabel : "");
+    this.highlightActiveToc();
+
+    this.iframeEl.srcdoc = buildChapterSrcdoc(chapter, {
+      settings: this.plugin.settings,
+      palette,
+      initialProgress: opts?.initialProgress ?? 0,
+      initialFragment: opts?.initialFragment ?? null,
+      goToEnd: Boolean(opts?.goToEnd),
+      hasPrevChapter: clamped > 0,
+      hasNextChapter: clamped < this.book.spine.length - 1
+    });
+
+    this.updateProgressUI();
+    this.persistPosition();
+  }
+
+  private postToFrame(payload: Record<string, unknown>): void {
+    this.iframeEl?.contentWindow?.postMessage(
+      { target: "obsidian-epub-frame", ...payload },
+      "*"
+    );
+  }
+
+  public nextPage(): void {
+    if (this.plugin.settings.layout === "scrolled") {
+      if (this.book && this.spineIndex < this.book.spine.length - 1) {
+        this.loadChapter(this.spineIndex + 1);
+      }
+      return;
+    }
+    this.postToFrame({ type: "next-page" });
+  }
+
+  public prevPage(): void {
+    if (this.plugin.settings.layout === "scrolled") {
+      if (this.spineIndex > 0) {
+        this.loadChapter(this.spineIndex - 1);
+      }
+      return;
+    }
+    this.postToFrame({ type: "prev-page" });
+  }
+
+  public toggleHud(): void {
+    if (this.tocOpen || this.appearanceOpen) {
+      this.setTocOpen(false);
+      this.setAppearanceOpen(false);
+      this.setHudVisible(false);
+      return;
+    }
+    this.setHudVisible(!this.hudVisible);
+  }
+
+  private showHudTemporary(): void {
+    this.setHudVisible(true);
+  }
+
+  private setHudVisible(visible: boolean): void {
+    this.hudVisible = visible;
+    this.rootEl.toggleClass("ev-hud-visible", visible);
+  }
+
+  public toggleToc(): void {
+    this.setAppearanceOpen(false);
+    this.setTocOpen(!this.tocOpen);
+  }
+
+  private setTocOpen(open: boolean): void {
+    this.tocOpen = open;
+    this.tocDrawerEl.toggleClass("is-open", open);
+    if (open) this.setHudVisible(true);
+  }
+
+  public toggleAppearance(): void {
+    this.setTocOpen(false);
+    this.setAppearanceOpen(!this.appearanceOpen);
+  }
+
+  private setAppearanceOpen(open: boolean): void {
+    this.appearanceOpen = open;
+    this.appearancePanelEl.toggleClass("is-open", open);
+    if (open) {
+      this.setHudVisible(true);
+      this.syncAppearanceControls();
+    }
+  }
+
+  public resetToBookDefaults(): void {
+    this.plugin.updateSettings({ ...DEFAULT_SETTINGS });
+    this.pushStyleUpdate();
+    this.syncAppearanceControls();
+  }
+
+  private pushStyleUpdate(): void {
+    const palette = resolveThemePalette(this.plugin.settings.theme, this.isObsidianDark());
+    this.applyChromeTheme();
+    const overrideCss = buildOverrideCss(this.plugin.settings, palette);
+    this.postToFrame({
+      type: "update-style",
+      settings: this.plugin.settings,
+      overrideCss
+    });
+  }
+
+  private onFrameMessage(e: MessageEvent): void {
+    if (e.source !== this.iframeEl?.contentWindow) return;
+    const msg = e.data;
+    if (!msg || msg.source !== "obsidian-pure-epub") return;
+
+    switch (msg.type) {
+      case "metrics":
+        this.currentPage = msg.currentPage ?? 0;
+        this.totalPages = msg.totalPages ?? 1;
+        this.chapterProgress = msg.progress ?? 0;
+        this.updateProgressUI();
+        this.persistPosition();
+        break;
+      case "chapter-next":
+        if (this.book && this.spineIndex < this.book.spine.length - 1) {
+          this.loadChapter(this.spineIndex + 1, { initialProgress: 0 });
+        }
+        break;
+      case "chapter-prev":
+        if (this.book && this.spineIndex > 0) {
+          this.loadChapter(this.spineIndex - 1, { goToEnd: true });
+        }
+        break;
+      case "toggle-hud":
+        this.toggleHud();
+        break;
+      case "navigate-href": {
+        if (!this.book) return;
+        const targetIdx = this.book.findSpineIndex(msg.path);
+        if (targetIdx >= 0) {
+          if (targetIdx === this.spineIndex && msg.fragment) {
+            this.postToFrame({ type: "jump-fragment", fragment: msg.fragment });
+          } else {
+            this.loadChapter(targetIdx, { initialFragment: msg.fragment || null });
+          }
+        }
+        break;
+      }
+      case "open-external":
+        if (typeof msg.url === "string") {
+          window.open(msg.url, "_blank", "noopener");
+        }
+        break;
+      case "key":
+        this.handleShortcutKey(msg.key);
+        break;
+    }
+  }
+
+  private onKeyDown(e: KeyboardEvent): void {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "ArrowRight" || e.key === "PageDown") {
+      e.preventDefault();
+      this.nextPage();
+    } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+      e.preventDefault();
+      this.prevPage();
+    } else if (e.key === " ") {
+      e.preventDefault();
+      if (e.shiftKey) this.prevPage();
+      else this.nextPage();
+    } else {
+      this.handleShortcutKey(e.key);
+    }
+  }
+
+  private handleShortcutKey(key: string): void {
+    if (key === "Escape") {
+      this.setTocOpen(false);
+      this.setAppearanceOpen(false);
+      this.setHudVisible(false);
+    } else if (key === "t") {
+      this.toggleToc();
+    } else if (key === "a") {
+      this.toggleAppearance();
+    }
+  }
+
+  private onScrub(bookFraction: number): void {
+    if (!this.book || this.book.spine.length === 0) return;
+    const total = this.book.spine.length;
+    const scaled = Math.max(0, Math.min(total - 0.0001, bookFraction * total));
+    const targetSpine = Math.floor(scaled);
+    const inChapter = scaled - targetSpine;
+
+    if (targetSpine === this.spineIndex) {
+      this.postToFrame({ type: "go-to-progress", progress: inChapter });
+    } else {
+      this.loadChapter(targetSpine, { initialProgress: inChapter });
+    }
+  }
+
+  private updateProgressUI(): void {
+    if (!this.book || this.book.spine.length === 0) return;
+    const totalChapters = this.book.spine.length;
+    const overall = (this.spineIndex + this.chapterProgress) / totalChapters;
+    const pct = Math.round(Math.max(0, Math.min(1, overall)) * 100);
+
+    if (this.plugin.settings.layout === "paginated") {
+      this.pageInfoEl.setText(
+        `Page ${this.currentPage + 1} of ${this.totalPages}  ·  Chapter ${this.spineIndex + 1}/${totalChapters}`
+      );
+    } else {
+      this.pageInfoEl.setText(`Chapter ${this.spineIndex + 1} of ${totalChapters}`);
+    }
+    this.percentInfoEl.setText(`${pct}%`);
+    this.scrubberEl.value = String(Math.round(overall * 1000));
+  }
+
+  private persistPosition(): void {
+    if (!this.file) return;
+    this.plugin.saveBookPosition(this.file.path, this.spineIndex, this.chapterProgress);
+  }
+
+  private renderToc(): void {
+    this.tocListEl.empty();
+    if (!this.book) return;
+
+    const appendItems = (items: TocItem[], depth: number) => {
+      for (const item of items) {
+        const row = this.tocListEl.createEl("button", {
+          cls: "ev-toc-item",
+          text: item.label,
+          attr: { type: "button", "data-spine": String(item.spineIndex) }
+        });
+        row.style.paddingLeft = `${16 + depth * 16}px`;
+        row.addEventListener("click", () => {
+          if (item.spineIndex >= 0) {
+            this.loadChapter(item.spineIndex, { initialFragment: item.fragment });
+            this.setTocOpen(false);
+            this.setHudVisible(false);
+          }
+        });
+        if (item.children.length > 0) {
+          appendItems(item.children, depth + 1);
+        }
+      }
+    };
+
+    appendItems(this.book.toc, 0);
+    this.highlightActiveToc();
+  }
+
+  private highlightActiveToc(): void {
+    const buttons = Array.from(this.tocListEl.querySelectorAll<HTMLButtonElement>(".ev-toc-item"));
+    let activeBtn: HTMLButtonElement | null = null;
+    for (const btn of buttons) {
+      btn.removeClass("is-active");
+      const idx = Number(btn.getAttribute("data-spine"));
+      if (idx >= 0 && idx <= this.spineIndex) {
+        activeBtn = btn;
+      }
+    }
+    if (activeBtn) activeBtn.addClass("is-active");
+  }
+
+  private buildAppearancePanel(): void {
+    this.appearancePanelEl.empty();
+    const s = this.plugin.settings;
+
+    // 1. Themes
+    const themeSec = this.appearancePanelEl.createDiv({ cls: "ev-panel-section" });
+    themeSec.createDiv({ cls: "ev-panel-label", text: "Theme" });
+    const swatchRow = themeSec.createDiv({ cls: "ev-theme-row" });
+    const themes: { id: ReaderTheme; label: string }[] = [
+      { id: "auto", label: "Auto" },
+      { id: "light", label: "Paper" },
+      { id: "sepia", label: "Sepia" },
+      { id: "dark", label: "Dark" },
+      { id: "black", label: "Black" }
+    ];
+    for (const t of themes) {
+      const btn = swatchRow.createEl("button", {
+        cls: `ev-theme-swatch ev-swatch-${t.id}`,
+        text: t.label,
+        attr: { type: "button", "data-theme": t.id }
+      });
+      btn.addEventListener("click", () => {
+        this.plugin.updateSettings({ theme: t.id });
+        this.pushStyleUpdate();
+        this.syncAppearanceControls();
+      });
+    }
+
+    // 2. Layout & Columns
+    const layoutSec = this.appearancePanelEl.createDiv({ cls: "ev-panel-section" });
+    layoutSec.createDiv({ cls: "ev-panel-label", text: "Reading Mode" });
+    const layoutRow = layoutSec.createDiv({ cls: "ev-segmented" });
+    const layouts: { id: ReaderLayout; label: string }[] = [
+      { id: "paginated", label: "Paginated" },
+      { id: "scrolled", label: "Scrolled" }
+    ];
+    for (const l of layouts) {
+      const btn = layoutRow.createEl("button", {
+        cls: "ev-seg-btn",
+        text: l.label,
+        attr: { type: "button", "data-layout": l.id }
+      });
+      btn.addEventListener("click", () => {
+        this.plugin.updateSettings({ layout: l.id });
+        this.pushStyleUpdate();
+        this.syncAppearanceControls();
+      });
+    }
+
+    const colRow = layoutSec.createDiv({ cls: "ev-segmented ev-mt-sm" });
+    const cols: { id: ColumnMode; label: string }[] = [
+      { id: "auto", label: "Auto Spread" },
+      { id: "1", label: "1 Page" },
+      { id: "2", label: "2 Pages" }
+    ];
+    for (const c of cols) {
+      const btn = colRow.createEl("button", {
+        cls: "ev-seg-btn",
+        text: c.label,
+        attr: { type: "button", "data-cols": c.id }
+      });
+      btn.addEventListener("click", () => {
+        this.plugin.updateSettings({ columns: c.id });
+        this.pushStyleUpdate();
+        this.syncAppearanceControls();
+      });
+    }
+
+    // 3. Font Family
+    const fontSec = this.appearancePanelEl.createDiv({ cls: "ev-panel-section" });
+    fontSec.createDiv({ cls: "ev-panel-label", text: "Font" });
+    const fontSelect = fontSec.createEl("select", { cls: "ev-select", attr: { "data-control": "fontFamily" } });
+    for (const [key, info] of Object.entries(FONT_PRESET_STACKS) as [FontPreset, { label: string }][]) {
+      fontSelect.createEl("option", { value: key, text: info.label });
+    }
+    fontSelect.value = s.fontFamily;
+    fontSelect.addEventListener("change", () => {
+      this.plugin.updateSettings({ fontFamily: fontSelect.value as FontPreset });
+      this.pushStyleUpdate();
+    });
+
+    // 4. Font Size
+    this.createSliderControl(
+      this.appearancePanelEl,
+      "Font Size",
+      "fontSize",
+      75,
+      180,
+      5,
+      (v) => (v === 100 ? "Book Default" : `${v}%`),
+      (v) => {
+        this.plugin.updateSettings({ fontSize: v });
+        this.pushStyleUpdate();
+      }
+    );
+
+    // 5. Line Height (1.15 means Book Default / 0)
+    this.createSliderControl(
+      this.appearancePanelEl,
+      "Line Height",
+      "lineHeight",
+      115,
+      220,
+      5,
+      (v) => (v <= 115 ? "Book Default" : (v / 100).toFixed(2)),
+      (v) => {
+        this.plugin.updateSettings({ lineHeight: v <= 115 ? 0 : v / 100 });
+        this.pushStyleUpdate();
+      }
+    );
+
+    // 6. Paragraph Spacing (-10 means Book Default / -1)
+    this.createSliderControl(
+      this.appearancePanelEl,
+      "Paragraph Spacing",
+      "paragraphSpacing",
+      -10,
+      160,
+      10,
+      (v) => (v < 0 ? "Book Default" : `${(v / 100).toFixed(1)} em`),
+      (v) => {
+        this.plugin.updateSettings({ paragraphSpacing: v < 0 ? -1 : v / 100 });
+        this.pushStyleUpdate();
+      }
+    );
+
+    // 7. Page Margins
+    this.createSliderControl(
+      this.appearancePanelEl,
+      "Page Margins",
+      "marginX",
+      24,
+      140,
+      8,
+      (v) => `${v}px`,
+      (v) => {
+        this.plugin.updateSettings({ marginX: v, marginY: Math.max(28, Math.round(v * 0.78)) });
+        this.pushStyleUpdate();
+      }
+    );
+
+    // 8. Reset to Book Defaults
+    const footer = this.appearancePanelEl.createDiv({ cls: "ev-panel-footer" });
+    const resetBtn = footer.createEl("button", {
+      cls: "ev-reset-btn",
+      text: "Reset to Book Defaults",
+      attr: { type: "button" }
+    });
+    resetBtn.addEventListener("click", () => this.resetToBookDefaults());
+
+    this.syncAppearanceControls();
+  }
+
+  private createSliderControl(
+    parent: HTMLElement,
+    label: string,
+    controlKey: string,
+    min: number,
+    max: number,
+    step: number,
+    formatValue: (val: number) => string,
+    onChange: (val: number) => void
+  ): void {
+    const sec = parent.createDiv({ cls: "ev-panel-section" });
+    const header = sec.createDiv({ cls: "ev-slider-header" });
+    header.createSpan({ cls: "ev-panel-label", text: label });
+    const valSpan = header.createSpan({
+      cls: "ev-slider-value",
+      attr: { "data-value-for": controlKey }
+    });
+    const input = sec.createEl("input", {
+      cls: "ev-slider",
+      attr: {
+        type: "range",
+        min: String(min),
+        max: String(max),
+        step: String(step),
+        "data-control": controlKey
+      }
+    });
+    input.addEventListener("input", () => {
+      const num = Number(input.value);
+      valSpan.setText(formatValue(num));
+      onChange(num);
+    });
+  }
+
+  private syncAppearanceControls(): void {
+    const s = this.plugin.settings;
+    this.appearancePanelEl.querySelectorAll<HTMLElement>("[data-theme]").forEach((el) => {
+      el.toggleClass("is-active", el.getAttribute("data-theme") === s.theme);
+    });
+    this.appearancePanelEl.querySelectorAll<HTMLElement>("[data-layout]").forEach((el) => {
+      el.toggleClass("is-active", el.getAttribute("data-layout") === s.layout);
+    });
+    this.appearancePanelEl.querySelectorAll<HTMLElement>("[data-cols]").forEach((el) => {
+      el.toggleClass("is-active", el.getAttribute("data-cols") === s.columns);
+    });
+
+    const fontSelect = this.appearancePanelEl.querySelector<HTMLSelectElement>('[data-control="fontFamily"]');
+    if (fontSelect) fontSelect.value = s.fontFamily;
+
+    const setSlider = (key: string, num: number, label: string) => {
+      const input = this.appearancePanelEl.querySelector<HTMLInputElement>(`[data-control="${key}"]`);
+      const val = this.appearancePanelEl.querySelector<HTMLElement>(`[data-value-for="${key}"]`);
+      if (input) input.value = String(num);
+      if (val) val.setText(label);
+    };
+
+    setSlider("fontSize", s.fontSize, s.fontSize === 100 ? "Book Default" : `${s.fontSize}%`);
+    const lhVal = s.lineHeight <= 0 ? 115 : Math.round(s.lineHeight * 100);
+    setSlider("lineHeight", lhVal, s.lineHeight <= 0 ? "Book Default" : s.lineHeight.toFixed(2));
+    const psVal = s.paragraphSpacing < 0 ? -10 : Math.round(s.paragraphSpacing * 100);
+    setSlider("paragraphSpacing", psVal, s.paragraphSpacing < 0 ? "Book Default" : `${s.paragraphSpacing.toFixed(1)} em`);
+    setSlider("marginX", s.marginX, `${s.marginX}px`);
+  }
+}
