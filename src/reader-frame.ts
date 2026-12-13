@@ -17,11 +17,22 @@ export interface ObsidianColors {
   link: string;
 }
 
+function isHexDark(hex: string): boolean {
+  const clean = hex.replace("#", "").trim();
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return false;
+  return 0.299 * r + 0.587 * g + 0.114 * b < 140;
+}
+
 export function resolveThemePalette(
-  theme: ReaderSettings["theme"],
+  settings: Pick<ReaderSettings, "theme" | "customBg" | "customFg">,
   obsidianIsDark: boolean,
   obsidianColors?: ObsidianColors
 ): ThemePalette {
+  const theme = settings.theme;
   if (theme === "auto") {
     const fallbackBg = obsidianIsDark ? "#1e1e1e" : "#ffffff";
     const fallbackFg = obsidianIsDark ? "#dcddde" : "#222222";
@@ -34,6 +45,20 @@ export function resolveThemePalette(
       link: obsidianColors?.link || fallbackLink,
       border: obsidianIsDark ? "rgba(255, 255, 255, 0.12)" : "rgba(0, 0, 0, 0.1)",
       isDark: obsidianIsDark
+    };
+  }
+
+  if (theme === "custom") {
+    const bg = settings.customBg || "#f4f1ea";
+    const fg = settings.customFg || "#262420";
+    const dark = isHexDark(bg);
+    return {
+      bg,
+      fg,
+      muted: dark ? "rgba(255, 255, 255, 0.62)" : "rgba(0, 0, 0, 0.54)",
+      link: dark ? "#7db2ff" : "#0066cc",
+      border: dark ? "rgba(255, 255, 255, 0.14)" : "rgba(0, 0, 0, 0.12)",
+      isDark: dark
     };
   }
 
@@ -54,15 +79,6 @@ export function resolveThemePalette(
         muted: "#98989f",
         link: "#6ea8fe",
         border: "rgba(255, 255, 255, 0.12)",
-        isDark: true
-      };
-    case "black":
-      return {
-        bg: "#000000",
-        fg: "#d8d8dc",
-        muted: "#8e8e93",
-        link: "#7db2ff",
-        border: "rgba(255, 255, 255, 0.14)",
         isDark: true
       };
     case "light":
@@ -97,8 +113,8 @@ export function buildOverrideCss(settings: ReaderSettings, palette: ThemePalette
     color: ${palette.fg};
   }`);
 
-  // In dark / black themes, ensure hardcoded dark text in publisher CSS remains readable
-  if (palette.isDark) {
+  // In dark or custom themes, apply chosen text color cleanly across elements
+  if (palette.isDark || settings.theme === "custom") {
     rules.push(`body, p, li, dd, dt, blockquote, figcaption, span, div, h1, h2, h3, h4, h5, h6 {
       color: ${palette.fg} !important;
       background-color: transparent !important;

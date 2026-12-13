@@ -1,4 +1,4 @@
-export type ReaderTheme = "auto" | "light" | "sepia" | "dark" | "black";
+export type ReaderTheme = "auto" | "light" | "sepia" | "dark" | "custom";
 export type ReaderLayout = "paginated" | "scrolled";
 export type ColumnMode = "auto" | "1" | "2";
 
@@ -12,6 +12,8 @@ export type FontPreset =
 
 export interface ReaderSettings {
   theme: ReaderTheme;
+  customBg: string;
+  customFg: string;
   layout: ReaderLayout;
   columns: ColumnMode;
   fontFamily: FontPreset;
@@ -41,6 +43,8 @@ export interface PluginData {
 
 export const DEFAULT_SETTINGS: ReaderSettings = {
   theme: "auto",
+  customBg: "#f4f1ea",
+  customFg: "#262420",
   layout: "paginated",
   columns: "auto",
   fontFamily: "book",

@@ -240,7 +240,7 @@ export class EPUBViewerView extends FileView {
 
   private resolvePalette() {
     return resolveThemePalette(
-      this.plugin.settings.theme,
+      this.plugin.settings,
       this.isObsidianDark(),
       this.getObsidianColors()
     );
@@ -493,14 +493,42 @@ export class EPUBViewerView extends FileView {
     this.tocListEl.empty();
     if (!this.book) return;
 
+    const hasNativeNesting = this.book.toc.some((item) => item.children.length > 0);
+    const isPartHeading = (label: string) =>
+      /^(part|book|act|volume|section)\b/i.test(label.trim());
+    const isChapterEntry = (label: string) =>
+      /^(chapter|ch\.?|prologue|epilogue|interlude)\b/i.test(label.trim());
+
+    let inPartSection = false;
+
     const appendItems = (items: TocItem[], depth: number) => {
       for (const item of items) {
+        let effectiveDepth = depth;
+        let isPart = false;
+
+        if (hasNativeNesting) {
+          isPart = item.children.length > 0 || isPartHeading(item.label);
+        } else if (isPartHeading(item.label)) {
+          inPartSection = true;
+          isPart = true;
+          effectiveDepth = 0;
+        } else if (inPartSection && isChapterEntry(item.label)) {
+          effectiveDepth = 1;
+        } else if (inPartSection) {
+          if (/^(acknowledg|about|appendix|glossary|author|also by|bonus|afterword|notes)/i.test(item.label.trim())) {
+            inPartSection = false;
+            effectiveDepth = 0;
+          } else {
+            effectiveDepth = 1;
+          }
+        }
+
         const row = this.tocListEl.createEl("button", {
-          cls: "ev-toc-item",
+          cls: isPart ? "ev-toc-item ev-toc-part" : "ev-toc-item",
           text: item.label,
           attr: { type: "button", "data-spine": String(item.spineIndex) }
         });
-        row.style.paddingLeft = `${16 + depth * 16}px`;
+        row.style.setProperty("--ev-toc-depth", String(effectiveDepth));
         row.addEventListener("click", () => {
           if (item.spineIndex >= 0) {
             this.loadChapter(item.spineIndex, { initialFragment: item.fragment });
@@ -544,7 +572,7 @@ export class EPUBViewerView extends FileView {
       { id: "light", label: "Paper" },
       { id: "sepia", label: "Sepia" },
       { id: "dark", label: "Dark" },
-      { id: "black", label: "Black" }
+      { id: "custom", label: "Custom" }
     ];
     for (const t of themes) {
       const btn = swatchRow.createEl("button", {
@@ -558,6 +586,33 @@ export class EPUBViewerView extends FileView {
         this.syncAppearanceControls();
       });
     }
+
+    const customRow = themeSec.createDiv({ cls: "ev-custom-colors", attr: { "data-custom-row": "true" } });
+    const bgWrap = customRow.createEl("label", { cls: "ev-color-field" });
+    bgWrap.createSpan({ cls: "ev-color-label", text: "Background" });
+    const bgInput = bgWrap.createEl("input", {
+      cls: "ev-color-input",
+      attr: { type: "color", "data-control": "customBg" }
+    });
+    bgInput.value = s.customBg;
+    bgInput.addEventListener("input", () => {
+      this.plugin.updateSettings({ theme: "custom", customBg: bgInput.value });
+      this.pushStyleUpdate();
+      this.syncAppearanceControls();
+    });
+
+    const fgWrap = customRow.createEl("label", { cls: "ev-color-field" });
+    fgWrap.createSpan({ cls: "ev-color-label", text: "Text" });
+    const fgInput = fgWrap.createEl("input", {
+      cls: "ev-color-input",
+      attr: { type: "color", "data-control": "customFg" }
+    });
+    fgInput.value = s.customFg;
+    fgInput.addEventListener("input", () => {
+      this.plugin.updateSettings({ theme: "custom", customFg: fgInput.value });
+      this.pushStyleUpdate();
+      this.syncAppearanceControls();
+    });
 
     // 2. Layout & Columns
     const layoutSec = this.appearancePanelEl.createDiv({ cls: "ev-panel-section" });
@@ -723,6 +778,19 @@ export class EPUBViewerView extends FileView {
     this.appearancePanelEl.querySelectorAll<HTMLElement>("[data-theme]").forEach((el) => {
       el.toggleClass("is-active", el.getAttribute("data-theme") === s.theme);
     });
+    const customSwatch = this.appearancePanelEl.querySelector<HTMLElement>(".ev-swatch-custom");
+    if (customSwatch) {
+      customSwatch.style.setProperty("--ev-custom-bg", s.customBg);
+      customSwatch.style.setProperty("--ev-custom-fg", s.customFg);
+    }
+    const customRow = this.appearancePanelEl.querySelector<HTMLElement>("[data-custom-row]");
+    if (customRow) {
+      customRow.toggleClass("is-visible", s.theme === "custom");
+    }
+    const bgInput = this.appearancePanelEl.querySelector<HTMLInputElement>('[data-control="customBg"]');
+    if (bgInput) bgInput.value = s.customBg;
+    const fgInput = this.appearancePanelEl.querySelector<HTMLInputElement>('[data-control="customFg"]');
+    if (fgInput) fgInput.value = s.customFg;
     this.appearancePanelEl.querySelectorAll<HTMLElement>("[data-layout]").forEach((el) => {
       el.toggleClass("is-active", el.getAttribute("data-layout") === s.layout);
     });
