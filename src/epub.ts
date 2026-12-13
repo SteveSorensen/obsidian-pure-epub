@@ -558,7 +558,7 @@ export class EpubBook {
     // Serialize body innerHTML via an HTML container so self-closing XHTML tags don't break HTML5 parsing
     let bodyHtml = "";
     if (body) {
-      const wrapper = document.createElement("div");
+      const wrapper = createDiv();
       for (const node of Array.from(body.childNodes)) {
         wrapper.appendChild(document.importNode(node, true));
       }

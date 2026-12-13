@@ -7,10 +7,55 @@ import {
   FONT_PRESET_STACKS,
   FontPreset,
   ReaderLayout,
-  ReaderSettings,
   ReaderTheme,
   TocItem
 } from "./types";
+
+type FrameToHostMessage =
+  | { type: "metrics"; currentPage: number; totalPages: number; progress: number }
+  | { type: "chapter-next" }
+  | { type: "chapter-prev" }
+  | { type: "toggle-hud" }
+  | { type: "navigate-href"; path: string; fragment: string | null }
+  | { type: "open-external"; url: string }
+  | { type: "key"; key: string };
+
+function parseFrameMessage(raw: unknown): FrameToHostMessage | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const rec = raw as Record<string, unknown>;
+  if (rec.source !== "obsidian-pure-epub" || typeof rec.type !== "string") return null;
+
+  switch (rec.type) {
+    case "metrics":
+      return {
+        type: "metrics",
+        currentPage: typeof rec.currentPage === "number" ? rec.currentPage : 0,
+        totalPages: typeof rec.totalPages === "number" ? rec.totalPages : 1,
+        progress: typeof rec.progress === "number" ? rec.progress : 0
+      };
+    case "chapter-next":
+      return { type: "chapter-next" };
+    case "chapter-prev":
+      return { type: "chapter-prev" };
+    case "toggle-hud":
+      return { type: "toggle-hud" };
+    case "navigate-href":
+      if (typeof rec.path !== "string") return null;
+      return {
+        type: "navigate-href",
+        path: rec.path,
+        fragment: typeof rec.fragment === "string" ? rec.fragment : null
+      };
+    case "open-external":
+      if (typeof rec.url !== "string") return null;
+      return { type: "open-external", url: rec.url };
+    case "key":
+      if (typeof rec.key !== "string") return null;
+      return { type: "key", key: rec.key };
+    default:
+      return null;
+  }
+}
 import type EPUBViewerPlugin from "./main";
 
 export const EPUB_VIEW_TYPE = "pure-epub-view";
@@ -377,14 +422,14 @@ export class EPUBViewerView extends FileView {
 
   private onFrameMessage(e: MessageEvent): void {
     if (e.source !== this.iframeEl?.contentWindow) return;
-    const msg = e.data;
-    if (!msg || msg.source !== "obsidian-pure-epub") return;
+    const msg = parseFrameMessage(e.data);
+    if (!msg) return;
 
     switch (msg.type) {
       case "metrics":
-        this.currentPage = msg.currentPage ?? 0;
-        this.totalPages = msg.totalPages ?? 1;
-        this.chapterProgress = msg.progress ?? 0;
+        this.currentPage = msg.currentPage;
+        this.totalPages = msg.totalPages;
+        this.chapterProgress = msg.progress;
         this.updateProgressUI();
         this.persistPosition();
         break;
@@ -408,15 +453,13 @@ export class EPUBViewerView extends FileView {
           if (targetIdx === this.spineIndex && msg.fragment) {
             this.postToFrame({ type: "jump-fragment", fragment: msg.fragment });
           } else {
-            this.loadChapter(targetIdx, { initialFragment: msg.fragment || null });
+            this.loadChapter(targetIdx, { initialFragment: msg.fragment });
           }
         }
         break;
       }
       case "open-external":
-        if (typeof msg.url === "string") {
-          window.open(msg.url, "_blank", "noopener");
-        }
+        window.open(msg.url, "_blank", "noopener");
         break;
       case "key":
         this.handleShortcutKey(msg.key);

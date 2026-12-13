@@ -1,6 +1,6 @@
 {
   "name": "obsidian-pure-epub",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Clean, Apple Books & Readest-inspired EPUB reader for Obsidian with full publisher CSS and embedded font support.",
   "main": "main.js",
   "scripts": {
