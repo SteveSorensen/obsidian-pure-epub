@@ -61,4 +61,6 @@ Have an idea for a new feature or found an EPUB that doesn't render quite right?
 
 **Pull requests are not accepted.** To keep the codebase consistent and maintainable, outside pull requests are closed automatically. Please share ideas and improvements as feature requests in **Issues** instead.
 
-If Pure EPUB makes your reading or writing workflow better, you can support ongoing development on [Buy Me a Coffee](https://buymeacoffee.com/stevesorensen).
+If Pure EPUB makes your reading or writing workflow better, you can support ongoing development:
+
+[![Buy me a coffee](assets/buy-me-a-coffee.svg)](https://buymeacoffee.com/stevesorensen)
