@@ -1,4 +1,4 @@
-import { App, Notice, Plugin, PluginSettingTab, Setting, TFile, normalizePath } from "obsidian";
+import { App, Notice, Plugin, PluginSettingTab, Setting, SettingDefinitionItem, TFile, normalizePath } from "obsidian";
 import { EPUB_HOME_VIEW_TYPE, PureEpubHomeView } from "./home-view";
 import {
   BookPosition,
@@ -275,14 +275,14 @@ export default class EPUBViewerPlugin extends Plugin {
     const existing = this.app.workspace.getLeavesOfType(EPUB_HOME_VIEW_TYPE);
     if (existing.length > 0) {
       const leaf = existing[0];
-      void this.app.workspace.revealLeaf(leaf);
+      this.app.workspace.setActiveLeaf(leaf, { focus: true });
       const view = leaf.view;
       if (view instanceof PureEpubHomeView) view.render();
       return;
     }
     const leaf = this.app.workspace.getLeaf(false);
     await leaf.setViewState({ type: EPUB_HOME_VIEW_TYPE, active: true });
-    void this.app.workspace.revealLeaf(leaf);
+    this.app.workspace.setActiveLeaf(leaf, { focus: true });
   }
 
   public async importEpubFiles(): Promise<void> {
@@ -391,6 +391,80 @@ class PureEpubSettingTab extends PluginSettingTab {
   constructor(app: App, plugin: EPUBViewerPlugin) {
     super(app, plugin);
     this.plugin = plugin;
+  }
+
+  override getSettingDefinitions(): SettingDefinitionItem[] {
+    return [
+      {
+        name: "Daily reading goal (minutes)",
+        desc: "Target reading time per day for your streak and Reading Goals ring.",
+        control: {
+          type: "number",
+          key: "dailyGoalMinutes",
+          defaultValue: DEFAULT_GOALS.dailyGoalMinutes,
+          placeholder: "30",
+          min: 1,
+          max: 600,
+          step: 1
+        }
+      },
+      {
+        name: "Default import folder",
+        desc: "Vault folder where imported EPUB files are copied (leave blank for vault root).",
+        control: {
+          type: "text",
+          key: "importFolder",
+          defaultValue: DEFAULT_SETTINGS.importFolder,
+          placeholder: "Books"
+        }
+      },
+      {
+        name: "Show reading footer",
+        desc: "Display remaining chapter time/pages and book page count along the bottom edge while reading.",
+        control: {
+          type: "toggle",
+          key: "showFooter",
+          defaultValue: DEFAULT_SETTINGS.showFooter
+        }
+      }
+    ];
+  }
+
+  override getControlValue(key: string): unknown {
+    switch (key) {
+      case "dailyGoalMinutes":
+        return this.plugin.goals.dailyGoalMinutes;
+      case "importFolder":
+        return this.plugin.settings.importFolder;
+      case "showFooter":
+        return this.plugin.settings.showFooter;
+      default:
+        return undefined;
+    }
+  }
+
+  override setControlValue(key: string, value: unknown): void {
+    switch (key) {
+      case "dailyGoalMinutes": {
+        const parsed = typeof value === "number" ? value : Number(value);
+        if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 600) {
+          this.plugin.setDailyGoalMinutes(parsed);
+        }
+        break;
+      }
+      case "importFolder": {
+        if (typeof value === "string") {
+          this.plugin.updateSettings({ importFolder: value.trim() });
+        }
+        break;
+      }
+      case "showFooter": {
+        if (typeof value === "boolean") {
+          this.plugin.updateSettings({ showFooter: value });
+        }
+        break;
+      }
+    }
   }
 
   display(): void {

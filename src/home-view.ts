@@ -77,7 +77,7 @@ export class PureEpubHomeView extends ItemView {
 
     // Top Header
     const header = wrap.createDiv({ cls: "ev-home-header" });
-    header.createEl("div", { cls: "ev-home-brand", text: "Pure EPUB" });
+    header.createDiv({ cls: "ev-home-brand", text: "Pure EPUB" });
     const actions = header.createDiv({ cls: "ev-home-actions" });
 
     const importBtn = actions.createEl("button", {

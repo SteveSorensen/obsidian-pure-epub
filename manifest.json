@@ -1,7 +1,7 @@
 {
   "id": "pure-epub",
   "name": "Pure EPUB",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "minAppVersion": "1.4.0",
   "description": "A distraction-free EPUB reader inspired by Apple Books and Readest, with original typography, two-page spreads, custom themes, and reading goals.",
   "author": "Steve Sorensen",
