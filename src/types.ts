@@ -27,18 +27,38 @@ export interface ReaderSettings {
   marginX: number;
   /** Vertical page margin in px (top & bottom) */
   marginY: number;
+  /** Show minimal reading footer (time/pages left + book page count) */
+  showFooter: boolean;
+  /** Vault-relative destination folder for imported EPUBs (empty = vault root) */
+  importFolder: string;
 }
 
 export interface BookPosition {
   spineIndex: number;
   /** 0..1 progress within the chapter */
   progress: number;
+  /** 0..1 overall book progress */
+  overallProgress?: number;
+  title?: string;
+  author?: string;
+  /** Compact JPEG data URI thumbnail for Continue Reading shelf */
+  coverThumb?: string;
   updatedAt: number;
+}
+
+export interface ReadingGoalsData {
+  /** Daily reading goal in minutes */
+  dailyGoalMinutes: number;
+  /** Local date key "YYYY-MM-DD" -> active reading seconds */
+  dailySeconds: Record<string, number>;
+  /** Best consecutive-day streak ever achieved */
+  bestStreak: number;
 }
 
 export interface PluginData {
   settings: ReaderSettings;
   positions: Record<string, BookPosition>;
+  goals: ReadingGoalsData;
 }
 
 export const DEFAULT_SETTINGS: ReaderSettings = {
@@ -52,7 +72,15 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   lineHeight: 0,
   paragraphSpacing: -1,
   marginX: 56,
-  marginY: 44
+  marginY: 44,
+  showFooter: true,
+  importFolder: ""
+};
+
+export const DEFAULT_GOALS: ReadingGoalsData = {
+  dailyGoalMinutes: 30,
+  dailySeconds: {},
+  bestStreak: 0
 };
 
 export interface TocItem {
@@ -69,6 +97,12 @@ export interface SpineItem {
   path: string;
   mediaType: string;
   linear: boolean;
+}
+
+export interface SpineMetric {
+  startPage: number;
+  pages: number;
+  words: number;
 }
 
 export interface EpubMetadata {

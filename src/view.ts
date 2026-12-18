@@ -10,6 +10,7 @@ import {
   ReaderTheme,
   TocItem
 } from "./types";
+import type EPUBViewerPlugin from "./main";
 
 type FrameToHostMessage =
   | { type: "metrics"; currentPage: number; totalPages: number; progress: number }
@@ -56,13 +57,13 @@ function parseFrameMessage(raw: unknown): FrameToHostMessage | null {
       return null;
   }
 }
-import type EPUBViewerPlugin from "./main";
 
 export const EPUB_VIEW_TYPE = "pure-epub-view";
 
 export class EPUBViewerView extends FileView {
   private plugin: EPUBViewerPlugin;
   private book: EpubBook | null = null;
+  private coverThumb: string | null = null;
   private spineIndex = 0;
   private chapterProgress = 0;
   private currentPage = 0;
@@ -72,6 +73,9 @@ export class EPUBViewerView extends FileView {
   private iframeEl!: HTMLIFrameElement;
   private topBarEl!: HTMLElement;
   private bottomBarEl!: HTMLElement;
+  private readingFooterEl!: HTMLElement;
+  private footerLeftEl!: HTMLElement;
+  private footerRightEl!: HTMLElement;
   private titleEl!: HTMLElement;
   private subtitleEl!: HTMLElement;
   private pageInfoEl!: HTMLElement;
@@ -79,7 +83,10 @@ export class EPUBViewerView extends FileView {
   private scrubberEl!: HTMLInputElement;
   private tocDrawerEl!: HTMLElement;
   private tocCoverEl!: HTMLImageElement;
+  private tocBookTitleEl!: HTMLElement;
+  private tocBookAuthorEl!: HTMLElement;
   private tocListEl!: HTMLElement;
+  private tocCurrentRowEl: HTMLButtonElement | null = null;
   private appearancePanelEl!: HTMLElement;
   private prevChevronEl!: HTMLButtonElement;
   private nextChevronEl!: HTMLButtonElement;
@@ -123,11 +130,10 @@ export class EPUBViewerView extends FileView {
     this.iframeEl = stageEl.createEl("iframe", { cls: "ev-iframe" });
     this.iframeEl.setAttribute("sandbox", "allow-scripts allow-same-origin");
 
-    // 2. Invisible hover trigger zones for Apple Books / Readest feel
+    // 2. Invisible hover trigger zones
     const topHoverZone = this.rootEl.createDiv({ cls: "ev-hover-top" });
     topHoverZone.addEventListener("mouseenter", () => this.showHudTemporary());
 
-    // Left / Right edge hover chevrons
     const leftZone = this.rootEl.createDiv({ cls: "ev-edge-zone ev-edge-left" });
     this.prevChevronEl = leftZone.createEl("button", {
       cls: "ev-chevron",
@@ -163,6 +169,26 @@ export class EPUBViewerView extends FileView {
       this.toggleToc();
     });
 
+    const homeBtn = topLeft.createEl("button", {
+      cls: "ev-icon-btn",
+      attr: { "aria-label": "Reading Goals & Library", title: "Reading Goals & Library", type: "button" }
+    });
+    setIcon(homeBtn, "target");
+    homeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      void this.plugin.openHomeView();
+    });
+
+    const importBtn = topLeft.createEl("button", {
+      cls: "ev-icon-btn",
+      attr: { "aria-label": "Import EPUB", title: "Import EPUB from file system", type: "button" }
+    });
+    setIcon(importBtn, "folder-plus");
+    importBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      void this.plugin.importEpubFiles();
+    });
+
     const topCenter = this.topBarEl.createDiv({ cls: "ev-topbar-title-wrap" });
     this.titleEl = topCenter.createDiv({ cls: "ev-book-title" });
     this.subtitleEl = topCenter.createDiv({ cls: "ev-chapter-subtitle" });
@@ -192,6 +218,11 @@ export class EPUBViewerView extends FileView {
       this.onScrub(Number(this.scrubberEl.value) / 1000);
     });
 
+    // 4b. Minimal Always-On Reading Footer (visible when HUD is hidden)
+    this.readingFooterEl = this.rootEl.createDiv({ cls: "ev-reading-footer" });
+    this.footerLeftEl = this.readingFooterEl.createSpan({ cls: "ev-footer-left", text: "" });
+    this.footerRightEl = this.readingFooterEl.createSpan({ cls: "ev-footer-right", text: "" });
+
     // 5. Slide-over Table of Contents Drawer
     this.tocDrawerEl = this.rootEl.createDiv({ cls: "ev-toc-drawer" });
     const tocHeader = this.tocDrawerEl.createDiv({ cls: "ev-drawer-header" });
@@ -200,7 +231,10 @@ export class EPUBViewerView extends FileView {
       cls: "ev-toc-cover",
       attr: { alt: "Book cover", hidden: "true" }
     });
-    tocTitleGroup.createSpan({ cls: "ev-drawer-title", text: "Contents" });
+    const tocMeta = tocTitleGroup.createDiv({ cls: "ev-drawer-meta" });
+    this.tocBookTitleEl = tocMeta.createDiv({ cls: "ev-drawer-title", text: "Contents" });
+    this.tocBookAuthorEl = tocMeta.createDiv({ cls: "ev-drawer-author", text: "" });
+
     const tocCloseBtn = tocHeader.createEl("button", {
       cls: "ev-icon-btn",
       attr: { "aria-label": "Close Contents", type: "button" }
@@ -217,7 +251,6 @@ export class EPUBViewerView extends FileView {
     window.addEventListener("message", this.messageHandler);
     this.rootEl.addEventListener("keydown", this.keyHandler);
 
-    // Watch Obsidian light/dark mode switches when theme === "auto"
     this.themeObserver = new MutationObserver(() => {
       if (this.plugin.settings.theme === "auto") {
         this.pushStyleUpdate();
@@ -240,10 +273,23 @@ export class EPUBViewerView extends FileView {
     try {
       const buffer = await this.app.vault.readBinary(file);
       this.book = new EpubBook(buffer);
-      this.titleEl.setText(this.book.metadata.title || file.basename);
+      this.coverThumb = null;
+      const displayTitle = this.book.metadata.title || file.basename;
+      this.titleEl.setText(displayTitle);
+      this.tocBookTitleEl.setText(displayTitle);
+      this.tocBookAuthorEl.setText(this.book.metadata.creator || "");
+      this.tocBookAuthorEl.toggleClass("is-empty", !this.book.metadata.creator);
+
       if (this.book.coverDataUri) {
         this.tocCoverEl.src = this.book.coverDataUri;
         this.tocCoverEl.removeAttribute("hidden");
+        const coverUri = this.book.coverDataUri;
+        void this.generateCoverThumb(coverUri).then((thumb) => {
+          if (thumb && this.file?.path === file.path) {
+            this.coverThumb = thumb;
+            this.persistPosition();
+          }
+        });
       } else {
         this.tocCoverEl.removeAttribute("src");
         this.tocCoverEl.setAttribute("hidden", "true");
@@ -256,6 +302,7 @@ export class EPUBViewerView extends FileView {
         : 0;
       const startProgress = saved ? saved.progress : 0;
 
+      this.plugin.recordReadingActivity();
       this.loadChapter(startSpine, { initialProgress: startProgress });
     } catch (err) {
       this.contentEl.empty();
@@ -267,6 +314,17 @@ export class EPUBViewerView extends FileView {
 
   async onUnloadFile(_file: TFile): Promise<void> {
     this.book = null;
+  }
+
+  public onExternalSettingsChanged(): void {
+    this.applyChromeTheme();
+    this.syncAppearanceControls();
+  }
+
+  public isReadingTextPage(): boolean {
+    if (!this.book || !this.file) return false;
+    const metric = this.book.spineMetrics[this.spineIndex];
+    return Boolean(metric && metric.words >= 25);
   }
 
   private isObsidianDark(): boolean {
@@ -299,6 +357,7 @@ export class EPUBViewerView extends FileView {
     this.rootEl.style.setProperty("--ev-border", palette.border);
     this.rootEl.toggleClass("ev-dark", palette.isDark);
     this.rootEl.toggleClass("ev-scrolled-mode", this.plugin.settings.layout === "scrolled");
+    this.rootEl.toggleClass("ev-footer-enabled", this.plugin.settings.showFooter);
   }
 
   private loadChapter(
@@ -340,6 +399,7 @@ export class EPUBViewerView extends FileView {
   }
 
   public nextPage(): void {
+    this.plugin.recordReadingActivity();
     if (this.plugin.settings.layout === "scrolled") {
       if (this.book && this.spineIndex < this.book.spine.length - 1) {
         this.loadChapter(this.spineIndex + 1);
@@ -350,6 +410,7 @@ export class EPUBViewerView extends FileView {
   }
 
   public prevPage(): void {
+    this.plugin.recordReadingActivity();
     if (this.plugin.settings.layout === "scrolled") {
       if (this.spineIndex > 0) {
         this.loadChapter(this.spineIndex - 1);
@@ -360,6 +421,7 @@ export class EPUBViewerView extends FileView {
   }
 
   public toggleHud(): void {
+    this.plugin.recordReadingActivity();
     if (this.tocOpen || this.appearanceOpen) {
       this.setTocOpen(false);
       this.setAppearanceOpen(false);
@@ -386,7 +448,13 @@ export class EPUBViewerView extends FileView {
   private setTocOpen(open: boolean): void {
     this.tocOpen = open;
     this.tocDrawerEl.toggleClass("is-open", open);
-    if (open) this.setHudVisible(true);
+    if (open) {
+      this.setHudVisible(true);
+      this.highlightActiveToc();
+      if (this.tocCurrentRowEl) {
+        this.tocCurrentRowEl.scrollIntoView({ block: "center", behavior: "auto" });
+      }
+    }
   }
 
   public toggleAppearance(): void {
@@ -404,7 +472,10 @@ export class EPUBViewerView extends FileView {
   }
 
   public resetToBookDefaults(): void {
-    this.plugin.updateSettings({ ...DEFAULT_SETTINGS });
+    this.plugin.updateSettings({
+      ...DEFAULT_SETTINGS,
+      importFolder: this.plugin.settings.importFolder
+    });
     this.pushStyleUpdate();
     this.syncAppearanceControls();
   }
@@ -425,12 +496,15 @@ export class EPUBViewerView extends FileView {
     const msg = parseFrameMessage(e.data);
     if (!msg) return;
 
+    this.plugin.recordReadingActivity();
+
     switch (msg.type) {
       case "metrics":
         this.currentPage = msg.currentPage;
         this.totalPages = msg.totalPages;
         this.chapterProgress = msg.progress;
         this.updateProgressUI();
+        this.updateCurrentPositionBadge();
         this.persistPosition();
         break;
       case "chapter-next":
@@ -498,6 +572,7 @@ export class EPUBViewerView extends FileView {
 
   private onScrub(bookFraction: number): void {
     if (!this.book || this.book.spine.length === 0) return;
+    this.plugin.recordReadingActivity();
     const total = this.book.spine.length;
     const scaled = Math.max(0, Math.min(total - 0.0001, bookFraction * total));
     const targetSpine = Math.floor(scaled);
@@ -513,7 +588,7 @@ export class EPUBViewerView extends FileView {
   private updateProgressUI(): void {
     if (!this.book || this.book.spine.length === 0) return;
     const totalChapters = this.book.spine.length;
-    const overall = (this.spineIndex + this.chapterProgress) / totalChapters;
+    const overall = this.book.getOverallProgress(this.spineIndex, this.chapterProgress);
     const pct = Math.round(Math.max(0, Math.min(1, overall)) * 100);
 
     if (this.plugin.settings.layout === "paginated") {
@@ -524,16 +599,73 @@ export class EPUBViewerView extends FileView {
       this.pageInfoEl.setText(`Chapter ${this.spineIndex + 1} of ${totalChapters}`);
     }
     this.percentInfoEl.setText(`${pct}%`);
-    this.scrubberEl.value = String(Math.round(overall * 1000));
+    this.scrubberEl.value = String(Math.round(((this.spineIndex + this.chapterProgress) / totalChapters) * 1000));
+
+    // Update minimal always-on reading footer
+    const bookPage = this.book.getBookPage(this.spineIndex, this.chapterProgress);
+    const remaining = this.book.getChapterRemaining(
+      this.spineIndex,
+      this.chapterProgress,
+      this.currentPage,
+      this.totalPages,
+      this.plugin.settings.layout
+    );
+
+    if (remaining.pagesLeft <= 0) {
+      this.footerLeftEl.setText("End of chapter");
+    } else {
+      const pageWord = remaining.pagesLeft === 1 ? "page" : "pages";
+      if (remaining.minutesLeft > 0) {
+        this.footerLeftEl.setText(`${remaining.minutesLeft}m and ${remaining.pagesLeft} ${pageWord} left in chapter`);
+      } else {
+        this.footerLeftEl.setText(`${remaining.pagesLeft} ${pageWord} left in chapter`);
+      }
+    }
+    this.footerRightEl.setText(`${bookPage} / ${this.book.totalBookPages}`);
   }
 
   private persistPosition(): void {
-    if (!this.file) return;
-    this.plugin.saveBookPosition(this.file.path, this.spineIndex, this.chapterProgress);
+    if (!this.file || !this.book) return;
+    this.plugin.saveBookPosition(this.file.path, this.spineIndex, this.chapterProgress, {
+      overallProgress: this.book.getOverallProgress(this.spineIndex, this.chapterProgress),
+      title: this.book.metadata.title || this.file.basename,
+      author: this.book.metadata.creator || "",
+      coverThumb: this.coverThumb ?? undefined
+    });
+  }
+
+  private generateCoverThumb(dataUri: string): Promise<string | null> {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 96;
+        const maxH = 144;
+        const scale = Math.min(maxW / Math.max(1, img.naturalWidth), maxH / Math.max(1, img.naturalHeight), 1);
+        const w = Math.max(1, Math.round(img.naturalWidth * scale));
+        const h = Math.max(1, Math.round(img.naturalHeight * scale));
+        const canvas = createEl("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(null);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        try {
+          resolve(canvas.toDataURL("image/jpeg", 0.78));
+        } catch {
+          resolve(null);
+        }
+      };
+      img.onerror = () => resolve(null);
+      img.src = dataUri;
+    });
   }
 
   private renderToc(): void {
     this.tocListEl.empty();
+    this.tocCurrentRowEl = null;
     if (!this.book) return;
 
     const hasNativeNesting = this.book.toc.some((item) => item.children.length > 0);
@@ -568,10 +700,17 @@ export class EPUBViewerView extends FileView {
 
         const row = this.tocListEl.createEl("button", {
           cls: isPart ? "ev-toc-item ev-toc-part" : "ev-toc-item",
-          text: item.label,
           attr: { type: "button", "data-spine": String(item.spineIndex) }
         });
         row.style.setProperty("--ev-toc-depth", String(effectiveDepth));
+        row.createSpan({ cls: "ev-toc-label", text: item.label });
+        if (this.book && item.spineIndex >= 0) {
+          row.createSpan({
+            cls: "ev-toc-page",
+            text: String(this.book.getStartPage(item.spineIndex))
+          });
+        }
+
         row.addEventListener("click", () => {
           if (item.spineIndex >= 0) {
             this.loadChapter(item.spineIndex, { initialFragment: item.fragment });
@@ -600,6 +739,44 @@ export class EPUBViewerView extends FileView {
       }
     }
     if (activeBtn) activeBtn.addClass("is-active");
+
+    if (this.tocCurrentRowEl) {
+      this.tocCurrentRowEl.remove();
+      this.tocCurrentRowEl = null;
+    }
+
+    if (!this.book) return;
+    const bookPage = this.book.getBookPage(this.spineIndex, this.chapterProgress);
+    const currentRow = this.tocListEl.createEl("button", {
+      cls: "ev-toc-current",
+      attr: { type: "button" }
+    });
+    const leftGroup = currentRow.createSpan({ cls: "ev-toc-current-left" });
+    const iconEl = leftGroup.createSpan({ cls: "ev-toc-current-icon" });
+    setIcon(iconEl, "book-open");
+    leftGroup.createSpan({ text: "Current position" });
+    currentRow.createSpan({ cls: "ev-toc-page ev-toc-current-page", text: String(bookPage) });
+    currentRow.addEventListener("click", () => {
+      this.setTocOpen(false);
+      this.setHudVisible(false);
+    });
+
+    if (activeBtn && activeBtn.nextSibling) {
+      this.tocListEl.insertBefore(currentRow, activeBtn.nextSibling);
+    } else if (activeBtn) {
+      this.tocListEl.appendChild(currentRow);
+    } else if (this.tocListEl.firstChild) {
+      this.tocListEl.insertBefore(currentRow, this.tocListEl.firstChild);
+    }
+    this.tocCurrentRowEl = currentRow;
+  }
+
+  private updateCurrentPositionBadge(): void {
+    if (!this.book || !this.tocCurrentRowEl) return;
+    const pageEl = this.tocCurrentRowEl.querySelector<HTMLElement>(".ev-toc-current-page");
+    if (pageEl) {
+      pageEl.setText(String(this.book.getBookPage(this.spineIndex, this.chapterProgress)));
+    }
   }
 
   private buildAppearancePanel(): void {
@@ -725,7 +902,7 @@ export class EPUBViewerView extends FileView {
       }
     );
 
-    // 5. Line Height (1.15 means Book Default / 0)
+    // 5. Line Height
     this.createSliderControl(
       this.appearancePanelEl,
       "Line Height",
@@ -740,7 +917,7 @@ export class EPUBViewerView extends FileView {
       }
     );
 
-    // 6. Paragraph Spacing (-10 means Book Default / -1)
+    // 6. Paragraph Spacing
     this.createSliderControl(
       this.appearancePanelEl,
       "Paragraph Spacing",
@@ -770,7 +947,21 @@ export class EPUBViewerView extends FileView {
       }
     );
 
-    // 8. Reset to Book Defaults
+    // 8. Reading Footer Toggle
+    const footerSec = this.appearancePanelEl.createDiv({ cls: "ev-panel-section" });
+    const toggleRow = footerSec.createEl("label", { cls: "ev-toggle-row" });
+    toggleRow.createSpan({ cls: "ev-panel-label", text: "Reading Footer" });
+    const footerCheck = toggleRow.createEl("input", {
+      cls: "ev-toggle-check",
+      attr: { type: "checkbox", "data-control": "showFooter" }
+    });
+    footerCheck.checked = s.showFooter;
+    footerCheck.addEventListener("change", () => {
+      this.plugin.updateSettings({ showFooter: footerCheck.checked });
+      this.applyChromeTheme();
+    });
+
+    // 9. Reset to Book Defaults
     const footer = this.appearancePanelEl.createDiv({ cls: "ev-panel-footer" });
     const resetBtn = footer.createEl("button", {
       cls: "ev-reset-btn",
@@ -843,6 +1034,9 @@ export class EPUBViewerView extends FileView {
 
     const fontSelect = this.appearancePanelEl.querySelector<HTMLSelectElement>('[data-control="fontFamily"]');
     if (fontSelect) fontSelect.value = s.fontFamily;
+
+    const footerCheck = this.appearancePanelEl.querySelector<HTMLInputElement>('[data-control="showFooter"]');
+    if (footerCheck) footerCheck.checked = s.showFooter;
 
     const setSlider = (key: string, num: number, label: string) => {
       const input = this.appearancePanelEl.querySelector<HTMLInputElement>(`[data-control="${key}"]`);

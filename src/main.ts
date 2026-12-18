@@ -1,17 +1,69 @@
-import { Plugin } from "obsidian";
-import { DEFAULT_SETTINGS, PluginData, ReaderSettings } from "./types";
+import { App, Notice, Plugin, PluginSettingTab, Setting, TFile, normalizePath } from "obsidian";
+import { EPUB_HOME_VIEW_TYPE, PureEpubHomeView } from "./home-view";
+import {
+  BookPosition,
+  DEFAULT_GOALS,
+  DEFAULT_SETTINGS,
+  PluginData,
+  ReaderSettings,
+  ReadingGoalsData
+} from "./types";
 import { EPUB_VIEW_TYPE, EPUBViewerView } from "./view";
+
+const TRACK_INTERVAL_MS = 15000;
+const IDLE_TIMEOUT_MS = 120000;
+
+function formatLocalDateKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export interface WeekDayStatus {
+  label: string;
+  dateKey: string;
+  seconds: number;
+  completed: boolean;
+  isToday: boolean;
+  isPast: boolean;
+}
 
 export default class EPUBViewerPlugin extends Plugin {
   public settings: ReaderSettings = { ...DEFAULT_SETTINGS };
+  public goals: ReadingGoalsData = { ...DEFAULT_GOALS, dailySeconds: {} };
   private positions: PluginData["positions"] = {};
   private saveTimer: number | null = null;
+  private lastActivityAt = 0;
 
   async onload(): Promise<void> {
     await this.loadPluginData();
 
     this.registerView(EPUB_VIEW_TYPE, (leaf) => new EPUBViewerView(leaf, this));
+    this.registerView(EPUB_HOME_VIEW_TYPE, (leaf) => new PureEpubHomeView(leaf, this));
     this.registerExtensions(["epub"], EPUB_VIEW_TYPE);
+
+    this.addRibbonIcon("book-open", "Pure EPUB — Reading Goals & Library", () => {
+      void this.openHomeView();
+    });
+
+    this.addSettingTab(new PureEpubSettingTab(this.app, this));
+
+    this.addCommand({
+      id: "open-home",
+      name: "Open Reading Goals & Library",
+      callback: () => {
+        void this.openHomeView();
+      }
+    });
+
+    this.addCommand({
+      id: "import-epub",
+      name: "Import EPUB from file system",
+      callback: () => {
+        void this.importEpubFiles();
+      }
+    });
 
     this.addCommand({
       id: "toggle-toc",
@@ -45,6 +97,13 @@ export default class EPUBViewerPlugin extends Plugin {
         return true;
       }
     });
+
+    // Track active reading time every 15 seconds while a Pure EPUB view is active and non-idle
+    this.registerInterval(
+      window.setInterval(() => {
+        this.tickReadingTimer();
+      }, TRACK_INTERVAL_MS)
+    );
   }
 
   onunload(): void {
@@ -60,24 +119,254 @@ export default class EPUBViewerPlugin extends Plugin {
       ...(raw?.settings || {})
     };
     this.positions = raw?.positions || {};
+    this.goals = {
+      dailyGoalMinutes: raw?.goals?.dailyGoalMinutes ?? DEFAULT_GOALS.dailyGoalMinutes,
+      dailySeconds: { ...(raw?.goals?.dailySeconds || {}) },
+      bestStreak: raw?.goals?.bestStreak ?? 0
+    };
+    this.recomputeBestStreak();
   }
 
   public updateSettings(partial: Partial<ReaderSettings>): void {
     this.settings = { ...this.settings, ...partial };
     this.scheduleSave();
+    this.refreshReaderViews();
   }
 
-  public getBookPosition(filePath: string) {
+  public getBookPosition(filePath: string): BookPosition | null {
     return this.positions[filePath] || null;
   }
 
-  public saveBookPosition(filePath: string, spineIndex: number, progress: number): void {
+  public saveBookPosition(
+    filePath: string,
+    spineIndex: number,
+    progress: number,
+    meta?: { overallProgress?: number; title?: string; author?: string; coverThumb?: string }
+  ): void {
+    const prev = this.positions[filePath];
     this.positions[filePath] = {
       spineIndex,
       progress,
+      overallProgress: meta?.overallProgress ?? prev?.overallProgress,
+      title: meta?.title ?? prev?.title,
+      author: meta?.author ?? prev?.author,
+      coverThumb: meta?.coverThumb ?? prev?.coverThumb,
       updatedAt: Date.now()
     };
     this.scheduleSave();
+  }
+
+  public removeBookPosition(filePath: string): void {
+    if (this.positions[filePath]) {
+      delete this.positions[filePath];
+      this.scheduleSave();
+      this.refreshHomeViews();
+    }
+  }
+
+  public clearAllBookPositions(): void {
+    this.positions = {};
+    this.scheduleSave();
+    this.refreshHomeViews();
+  }
+
+  public recordReadingActivity(): void {
+    this.lastActivityAt = Date.now();
+  }
+
+  private tickReadingTimer(): void {
+    if (document.visibilityState !== "visible") return;
+    const activeView = this.app.workspace.getActiveViewOfType(EPUBViewerView);
+    if (!activeView || !activeView.isReadingTextPage()) return;
+    if (Date.now() - this.lastActivityAt > IDLE_TIMEOUT_MS) return;
+
+    const todayKey = formatLocalDateKey(new Date());
+    const prev = this.goals.dailySeconds[todayKey] || 0;
+    this.goals.dailySeconds[todayKey] = prev + Math.round(TRACK_INTERVAL_MS / 1000);
+    this.recomputeBestStreak();
+    this.scheduleSave();
+    this.refreshHomeViews();
+  }
+
+  public getTodayReadingSeconds(): number {
+    const todayKey = formatLocalDateKey(new Date());
+    return this.goals.dailySeconds[todayKey] || 0;
+  }
+
+  public setDailyGoalMinutes(minutes: number): void {
+    const clamped = Math.max(1, Math.min(600, Math.round(minutes)));
+    this.goals.dailyGoalMinutes = clamped;
+    this.recomputeBestStreak();
+    this.scheduleSave();
+    this.refreshHomeViews();
+  }
+
+  public getCurrentWeekStatus(): WeekDayStatus[] {
+    const labels = ["S", "M", "T", "W", "T", "F", "S"];
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const todayKey = formatLocalDateKey(todayStart);
+    const sunday = new Date(todayStart);
+    sunday.setDate(todayStart.getDate() - todayStart.getDay());
+
+    const thresholdSec = Math.max(60, this.goals.dailyGoalMinutes * 60);
+    const result: WeekDayStatus[] = [];
+
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(sunday);
+      d.setDate(sunday.getDate() + i);
+      const key = formatLocalDateKey(d);
+      const secs = this.goals.dailySeconds[key] || 0;
+      result.push({
+        label: labels[i],
+        dateKey: key,
+        seconds: secs,
+        completed: secs >= thresholdSec,
+        isToday: key === todayKey,
+        isPast: d.getTime() < todayStart.getTime()
+      });
+    }
+    return result;
+  }
+
+  public getCurrentStreak(): number {
+    const thresholdSec = Math.max(60, this.goals.dailyGoalMinutes * 60);
+    const now = new Date();
+    const cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const todayKey = formatLocalDateKey(cursor);
+
+    if ((this.goals.dailySeconds[todayKey] || 0) < thresholdSec) {
+      cursor.setDate(cursor.getDate() - 1);
+    }
+
+    let streak = 0;
+    while (true) {
+      const key = formatLocalDateKey(cursor);
+      if ((this.goals.dailySeconds[key] || 0) >= thresholdSec) {
+        streak++;
+        cursor.setDate(cursor.getDate() - 1);
+      } else {
+        break;
+      }
+    }
+    return streak;
+  }
+
+  private recomputeBestStreak(): void {
+    const current = this.getCurrentStreak();
+    if (current > this.goals.bestStreak) {
+      this.goals.bestStreak = current;
+    }
+  }
+
+  public getRecentBooks(): { file: TFile; position: BookPosition }[] {
+    const entries: { file: TFile; position: BookPosition }[] = [];
+    for (const [path, pos] of Object.entries(this.positions)) {
+      const abstractFile = this.app.vault.getAbstractFileByPath(path);
+      if (abstractFile instanceof TFile && abstractFile.extension.toLowerCase() === "epub") {
+        entries.push({ file: abstractFile, position: pos });
+      }
+    }
+    entries.sort((a, b) => b.position.updatedAt - a.position.updatedAt);
+    return entries;
+  }
+
+  public async openHomeView(): Promise<void> {
+    const existing = this.app.workspace.getLeavesOfType(EPUB_HOME_VIEW_TYPE);
+    if (existing.length > 0) {
+      const leaf = existing[0];
+      void this.app.workspace.revealLeaf(leaf);
+      const view = leaf.view;
+      if (view instanceof PureEpubHomeView) view.render();
+      return;
+    }
+    const leaf = this.app.workspace.getLeaf(false);
+    await leaf.setViewState({ type: EPUB_HOME_VIEW_TYPE, active: true });
+    void this.app.workspace.revealLeaf(leaf);
+  }
+
+  public async importEpubFiles(): Promise<void> {
+    const input = document.body.createEl("input", {
+      cls: "ev-hidden-file-input",
+      attr: {
+        type: "file",
+        accept: ".epub,application/epub+zip",
+        multiple: "true"
+      }
+    });
+
+    const cleanup = () => {
+      input.remove();
+    };
+
+    input.addEventListener("cancel", cleanup);
+    input.addEventListener("change", () => {
+      const files = input.files ? Array.from(input.files) : [];
+      cleanup();
+      if (files.length === 0) return;
+      void this.processImportedFiles(files);
+    });
+
+    input.click();
+  }
+
+  private async processImportedFiles(files: File[]): Promise<void> {
+    const folder = this.settings.importFolder.trim().replace(/^\/+|\/+$/g, "");
+    if (folder) {
+      const normalizedFolder = normalizePath(folder);
+      if (!this.app.vault.getAbstractFileByPath(normalizedFolder)) {
+        await this.app.vault.createFolder(normalizedFolder);
+      }
+    }
+
+    const created: TFile[] = [];
+    for (const file of files) {
+      const safeName = file.name.endsWith(".epub") ? file.name : `${file.name}.epub`;
+      const targetPath = this.resolveUniqueVaultPath(folder, safeName);
+      const buffer = await file.arrayBuffer();
+      const createdFile = await this.app.vault.createBinary(targetPath, buffer);
+      created.push(createdFile);
+    }
+
+    if (created.length === 1) {
+      new Notice(`Imported "${created[0].basename}"`);
+      const leaf = this.app.workspace.getLeaf(false);
+      await leaf.openFile(created[0]);
+    } else if (created.length > 1) {
+      new Notice(`Imported ${created.length} EPUB books`);
+      const leaf = this.app.workspace.getLeaf(false);
+      await leaf.openFile(created[0]);
+    }
+    this.refreshHomeViews();
+  }
+
+  private resolveUniqueVaultPath(folder: string, fileName: string): string {
+    const base = fileName.replace(/\.epub$/i, "");
+    const makePath = (name: string) => normalizePath(folder ? `${folder}/${name}` : name);
+
+    let candidate = makePath(`${base}.epub`);
+    let counter = 1;
+    while (this.app.vault.getAbstractFileByPath(candidate)) {
+      candidate = makePath(`${base} (${counter}).epub`);
+      counter++;
+    }
+    return candidate;
+  }
+
+  private refreshHomeViews(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(EPUB_HOME_VIEW_TYPE)) {
+      if (leaf.view instanceof PureEpubHomeView) {
+        leaf.view.render();
+      }
+    }
+  }
+
+  private refreshReaderViews(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(EPUB_VIEW_TYPE)) {
+      if (leaf.view instanceof EPUBViewerView) {
+        leaf.view.onExternalSettingsChanged();
+      }
+    }
   }
 
   private scheduleSave(): void {
@@ -88,9 +377,62 @@ export default class EPUBViewerPlugin extends Plugin {
       this.saveTimer = null;
       const data: PluginData = {
         settings: this.settings,
-        positions: this.positions
+        positions: this.positions,
+        goals: this.goals
       };
       void this.saveData(data);
     }, 350);
+  }
+}
+
+class PureEpubSettingTab extends PluginSettingTab {
+  private plugin: EPUBViewerPlugin;
+
+  constructor(app: App, plugin: EPUBViewerPlugin) {
+    super(app, plugin);
+    this.plugin = plugin;
+  }
+
+  display(): void {
+    const { containerEl } = this;
+    containerEl.empty();
+
+    new Setting(containerEl)
+      .setName("Daily reading goal (minutes)")
+      .setDesc("Target reading time per day for your streak and Reading Goals ring.")
+      .addText((text) =>
+        text
+          .setPlaceholder("30")
+          .setValue(String(this.plugin.goals.dailyGoalMinutes))
+          .onChange((value) => {
+            const parsed = Number(value);
+            if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 600) {
+              this.plugin.setDailyGoalMinutes(parsed);
+            }
+          })
+      );
+
+    new Setting(containerEl)
+      .setName("Default import folder")
+      .setDesc("Vault folder where imported EPUB files are copied (leave blank for vault root).")
+      .addText((text) =>
+        text
+          .setPlaceholder("Books")
+          .setValue(this.plugin.settings.importFolder)
+          .onChange((value) => {
+            this.plugin.updateSettings({ importFolder: value.trim() });
+          })
+      );
+
+    new Setting(containerEl)
+      .setName("Show reading footer")
+      .setDesc("Display remaining chapter time/pages and book page count along the bottom edge while reading.")
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.showFooter)
+          .onChange((value) => {
+            this.plugin.updateSettings({ showFooter: value });
+          })
+      );
   }
 }

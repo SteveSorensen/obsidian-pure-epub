@@ -1,5 +1,8 @@
 import { unzipSync } from "fflate";
-import { EpubMetadata, SpineItem, TocItem } from "./types";
+import { EpubMetadata, SpineItem, SpineMetric, TocItem } from "./types";
+
+const CHARS_PER_VIRTUAL_PAGE = 1450;
+const WORDS_PER_MINUTE = 250;
 
 const MIME_BY_EXT: Record<string, string> = {
   ".css": "text/css",
@@ -111,6 +114,22 @@ function getElementsByLocalName(root: Document | Element, localName: string): El
   return matches;
 }
 
+function extractPlainTextStats(markup: string): { chars: number; words: number } {
+  const bodyMatch = /<body[\s\S]*?>([\s\S]*?)<\/body>/i.exec(markup);
+  const content = bodyMatch ? bodyMatch[1] : markup;
+  const plain = content
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&[a-z0-9#]+;/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!plain) return { chars: 0, words: 0 };
+  const words = plain.split(" ").length;
+  return { chars: plain.length, words };
+}
+
 export interface RenderedChapter {
   title: string;
   headStyles: string;
@@ -131,6 +150,8 @@ export class EpubBook {
   public coverDataUri: string | null = null;
   public spine: SpineItem[] = [];
   public toc: TocItem[] = [];
+  public spineMetrics: SpineMetric[] = [];
+  public totalBookPages = 1;
   private opfDir = "";
 
   constructor(buffer: ArrayBuffer) {
@@ -139,6 +160,7 @@ export class EpubBook {
       this.lowerPathMap.set(key.toLowerCase(), key);
     }
     this.parsePackage();
+    this.computeBookMetrics();
   }
 
   private getFileBytes(path: string): Uint8Array | null {
@@ -178,7 +200,6 @@ export class EpubBook {
   }
 
   private parsePackage(): void {
-    // 1. Locate OPF via META-INF/container.xml
     let opfPath = "";
     const containerXml = this.getFileText("META-INF/container.xml");
     if (containerXml) {
@@ -200,7 +221,6 @@ export class EpubBook {
     }
     const opfDoc = parseXml(opfText);
 
-    // 2. Metadata
     const titleEl = getElementsByLocalName(opfDoc, "title")[0];
     const creatorEl = getElementsByLocalName(opfDoc, "creator")[0];
     const langEl = getElementsByLocalName(opfDoc, "language")[0];
@@ -210,13 +230,11 @@ export class EpubBook {
       language: langEl?.textContent?.trim() || "en"
     };
 
-    // 3. Manifest
     let navPath = "";
     let ncxPath = "";
     let coverPath = "";
     let fallbackCoverPath = "";
 
-    // Check EPUB2 <meta name="cover" content="id" />
     let metaCoverId = "";
     for (const meta of getElementsByLocalName(opfDoc, "meta")) {
       if ((meta.getAttribute("name") || "").toLowerCase() === "cover") {
@@ -253,8 +271,8 @@ export class EpubBook {
     }
 
     if (!coverPath && metaCoverId && this.manifestById.has(metaCoverId)) {
-      const metaEntry = this.manifestById.get(metaCoverId)!;
-      if (metaEntry.mediaType.startsWith("image/")) {
+      const metaEntry = this.manifestById.get(metaCoverId);
+      if (metaEntry && metaEntry.mediaType.startsWith("image/")) {
         coverPath = metaEntry.path;
       }
     }
@@ -263,11 +281,11 @@ export class EpubBook {
     }
     this.coverDataUri = coverPath ? this.getDataUri(coverPath) : null;
 
-    // 4. Spine
     const spineEl = getElementsByLocalName(opfDoc, "spine")[0];
     const tocId = spineEl?.getAttribute("toc");
     if (tocId && this.manifestById.has(tocId)) {
-      ncxPath = this.manifestById.get(tocId)!.path;
+      const tocEntry = this.manifestById.get(tocId);
+      if (tocEntry) ncxPath = tocEntry.path;
     }
 
     const itemrefs = getElementsByLocalName(opfDoc, "itemref");
@@ -286,7 +304,6 @@ export class EpubBook {
       });
     }
 
-    // 5. Table of Contents (EPUB3 nav first, fallback to EPUB2 NCX)
     if (navPath) {
       this.toc = this.parseNavToc(navPath);
     }
@@ -302,6 +319,66 @@ export class EpubBook {
         children: []
       }));
     }
+  }
+
+  private computeBookMetrics(): void {
+    this.spineMetrics = [];
+    let runningPage = 1;
+
+    for (const item of this.spine) {
+      const text = this.getFileText(item.path) || "";
+      const stats = extractPlainTextStats(text);
+      const pages = Math.max(1, Math.round(stats.chars / CHARS_PER_VIRTUAL_PAGE));
+      this.spineMetrics.push({
+        startPage: runningPage,
+        pages,
+        words: stats.words
+      });
+      runningPage += pages;
+    }
+
+    this.totalBookPages = Math.max(1, runningPage - 1);
+  }
+
+  public getStartPage(spineIndex: number): number {
+    const metric = this.spineMetrics[spineIndex];
+    return metric ? metric.startPage : 1;
+  }
+
+  public getBookPage(spineIndex: number, chapterProgress: number): number {
+    const metric = this.spineMetrics[spineIndex];
+    if (!metric) return 1;
+    const clampedProgress = Math.max(0, Math.min(1, chapterProgress));
+    const offset = Math.round(clampedProgress * Math.max(0, metric.pages - 1));
+    return Math.max(1, Math.min(this.totalBookPages, metric.startPage + offset));
+  }
+
+  public getOverallProgress(spineIndex: number, chapterProgress: number): number {
+    if (this.totalBookPages <= 1) return 0;
+    const current = this.getBookPage(spineIndex, chapterProgress);
+    return Math.max(0, Math.min(1, (current - 1) / (this.totalBookPages - 1)));
+  }
+
+  public getChapterRemaining(
+    spineIndex: number,
+    chapterProgress: number,
+    currentScreenPage: number,
+    totalScreenPages: number,
+    layout: "paginated" | "scrolled"
+  ): { minutesLeft: number; pagesLeft: number } {
+    const metric = this.spineMetrics[spineIndex];
+    const remainingFrac = Math.max(0, Math.min(1, 1 - chapterProgress));
+    const wordsRemaining = metric ? Math.round(metric.words * remainingFrac) : 0;
+    const minutesLeft = wordsRemaining < 25 ? 0 : Math.max(1, Math.ceil(wordsRemaining / WORDS_PER_MINUTE));
+
+    const pagesLeft =
+      layout === "paginated"
+        ? Math.max(0, totalScreenPages - 1 - currentScreenPage)
+        : metric
+          ? Math.max(0, Math.round(metric.pages * remainingFrac))
+          : 0;
+
+    return { minutesLeft, pagesLeft };
   }
 
   public findSpineIndex(targetPath: string): number {
@@ -394,13 +471,7 @@ export class EpubBook {
     return walkPoints(navMap);
   }
 
-  /**
-   * Rewrites @import and url(...) references inside a CSS stylesheet so all
-   * fonts and images are embedded as base64 data: URIs (completely bypassing
-   * Obsidian's blob: CSP restrictions).
-   */
   private inlineCssResources(cssText: string, cssDir: string, seen = new Set<string>()): string {
-    // Handle @import rules first
     let processed = cssText.replace(
       /@import\s+(?:url\(\s*['"]?([^'")]+)['"]?\s*\)|['"]([^'"]+)['"])\s*([^;]*);/gi,
       (_match, url1: string, url2: string) => {
@@ -415,7 +486,6 @@ export class EpubBook {
       }
     );
 
-    // Rewrite url(...) references (fonts, background images, list-style images, etc.)
     processed = processed.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi, (match, _quote, rawUrl: string) => {
       const trimmed = rawUrl.trim();
       if (!trimmed || /^(data:|https?:|#|blob:)/i.test(trimmed)) {
@@ -430,10 +500,6 @@ export class EpubBook {
     return processed;
   }
 
-  /**
-   * Prepares a spine chapter for rendering inside a sandboxed iframe with
-   * 100% of publisher CSS, embedded fonts, and images inlined.
-   */
   public renderChapter(spineIndex: number): RenderedChapter {
     const item = this.spine[spineIndex];
     if (!item) {
@@ -467,7 +533,6 @@ export class EpubBook {
     const htmlDir = htmlEl?.getAttribute("dir") || "ltr";
     const docTitle = doc.querySelector("title")?.textContent?.trim() || this.metadata.title;
 
-    // 1. Collect & inline all publisher stylesheets (<link rel="stylesheet"> and inline <style>)
     const styleBlocks: string[] = [];
     const links = Array.from(doc.querySelectorAll('link[rel~="stylesheet"]'));
     for (const link of links) {
@@ -491,12 +556,10 @@ export class EpubBook {
       st.remove();
     }
 
-    // 2. Strip scripts for safety
     for (const script of Array.from(doc.querySelectorAll("script"))) {
       script.remove();
     }
 
-    // 3. Inline all images, SVG <image>, <source>, and inline style url(...) attributes
     const body = doc.body;
     if (body) {
       for (const img of Array.from(body.querySelectorAll("img"))) {
@@ -508,7 +571,6 @@ export class EpubBook {
         }
       }
 
-      // SVG <image href="..." /> and <image xlink:href="..." /> (common for covers & ornaments)
       for (const svgImg of getElementsByLocalName(body, "image")) {
         const href = svgImg.getAttribute("href") || svgImg.getAttribute("xlink:href");
         if (href && !/^(data:|https?:)/i.test(href)) {
@@ -521,7 +583,6 @@ export class EpubBook {
         }
       }
 
-      // Inline style="background-image: url(...)"
       for (const el of Array.from(body.querySelectorAll("[style]"))) {
         const styleVal = el.getAttribute("style");
         if (styleVal && styleVal.includes("url(")) {
@@ -529,7 +590,6 @@ export class EpubBook {
         }
       }
 
-      // Rewrite relative internal links to data-epub-href so our bridge can intercept them cleanly
       for (const a of Array.from(body.querySelectorAll("a[href]"))) {
         const href = a.getAttribute("href") || "";
         if (!href || /^(https?:|mailto:|tel:)/i.test(href)) continue;
@@ -544,7 +604,6 @@ export class EpubBook {
       }
     }
 
-    // Preserve body classes/id so publisher CSS targeting body.chapter or #cover works
     const bodyAttrsParts: string[] = [];
     if (body) {
       const cls = body.getAttribute("class");
@@ -555,7 +614,6 @@ export class EpubBook {
       if (style) bodyAttrsParts.push(`style="${style.replace(/"/g, "&quot;")}"`);
     }
 
-    // Serialize body innerHTML via an HTML container so self-closing XHTML tags don't break HTML5 parsing
     let bodyHtml = "";
     if (body) {
       const wrapper = createDiv();
@@ -575,7 +633,6 @@ export class EpubBook {
     };
   }
 
-  /** Finds the TOC label corresponding to a spine index (best match). */
   public getChapterLabel(spineIndex: number): string {
     let bestLabel = "";
     const walk = (items: TocItem[]) => {
