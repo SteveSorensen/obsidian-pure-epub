@@ -1,0 +1,42 @@
+# Pure EPUB — Agent Guidelines
+
+Obsidian community plugin (`pure-epub`) — a distraction-free EPUB reader inspired by Apple Books and Readest, with publisher typography, two-page spreads, custom themes, embedded font support, and reading goals (`isDesktopOnly: false`).
+
+## Code & Obsidian Review Standards
+
+- **Clean Build Required**: `npm run build` (`tsc -noEmit -skipLibCheck && node esbuild.config.mjs production`) must pass with zero errors before deploying.
+- **Zero `!important` in `styles.css`**: Never use `!important`. Scope overrides cleanly under the plugin's root view class to beat Obsidian default button/input styles.
+- **Explicit CSS Transitions**: Never use `transition: all`. Always name explicit properties and respect `@media (prefers-reduced-motion: reduce)`.
+- **Obsidian DOM Helpers**: Avoid direct `.style.*` assignments in new TypeScript code; prefer `setCssProps`, `setCssStyles`, and CSS classes.
+- **Async Event Handlers**: Wrap async DOM event listeners in `() => { void (async () => { ... })(); }` to prevent unhandled promise lint warnings.
+- **Modal Popover Focus Trap**: Any popover opened from inside an Obsidian `Modal` must mount inside `triggerEl.closest(".modal-container") ?? document.body` with `mousedown`/`click` `stopPropagation()` so inputs remain typeable.
+- **UI Consistency & Copy**:
+  - Use **Title Case** for custom menus, popovers, and context actions.
+  - Ensure crisp typography, layout, and touch interactions on both desktop and iPad/mobile (`body.is-mobile`).
+- **Manifest Compliance**: Keep `manifest.json` `description` under 250 characters and never include the word `"Obsidian"`.
+
+## README & Assets Standards
+
+- Lead with a clear, concrete architectural intro paragraph describing the reader experience without vague filler.
+- Place the **Buy Me a Coffee** badge (`https://buymeacoffee.com/stevesorensen`) immediately below the opening intro paragraph.
+- Keep screenshots in `assets/` cleanly cropped with no stray desktop window borders or OS chrome edges.
+
+## Local Iteration & iPad Testing Flow
+
+- After every change, build, verify CSS compliance, and deploy locally to both vaults:
+  ```bash
+  npm run build
+  grep -c '!important' styles.css || true
+  grep -c 'transition: all' styles.css || true
+  npm run deploy /Users/Steve/GitHub/Sandbox
+  npm run deploy /Users/Steve/GitHub/Phoenix
+  ```
+- **Git Workflow (Non-Negotiable)**: Never run `git add`, `git commit`, or `git push` in `PureEPUB` or `Phoenix` unless Steve explicitly asks.
+- **iPad Test Cycle**: When Steve asks to test on iPad, deploy to `Phoenix`, then commit and push **Phoenix only** (leaving `PureEPUB` uncommitted until testing finishes).
+
+## Release Checklist (Only When Explicitly Approved)
+
+1. Run `npm run build` and verify `0` `!important`, `0` `transition: all`, and `manifest.json` description compliance.
+2. Bump version `X.Y.Z` in `manifest.json`, `package.json`, `package-lock.json` (root and `packages[""]` if present), and `versions.json` (`"X.Y.Z": "<minAppVersion>"`).
+3. Re-run `npm run build` and deploy to `Sandbox` and `Phoenix`.
+4. Commit, tag `X.Y.Z` (exact SemVer, no `v` prefix), and push `origin main` and `origin X.Y.Z`.
