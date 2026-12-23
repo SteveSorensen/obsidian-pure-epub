@@ -4,8 +4,8 @@ Obsidian community plugin (`pure-epub`) — a distraction-free EPUB reader inspi
 
 ## Code & Obsidian Review Standards
 
-- **Clean Build Required**: `npm run build` (`tsc -noEmit -skipLibCheck && node esbuild.config.mjs production`) must pass with zero errors before deploying.
-- **Zero `!important` in `styles.css`**: Never use `!important`. Scope overrides cleanly under the plugin's root view class to beat Obsidian default button/input styles.
+- **Clean Build & Strict Typing Required**: `npm run build` (`tsc -noEmit -skipLibCheck && node esbuild.config.mjs production`) must pass with zero errors. Avoid unsafe `any` assignments (`@typescript-eslint/no-unsafe-assignment`), unnecessary `as` casts (`@typescript-eslint/no-unnecessary-type-assertion` — use type annotations like `const fm: Record<string, unknown> | undefined = cache.frontmatter;` instead of `as`), and remove any unused classes, helpers, or imports.
+- **Zero `!important` or `:has()` in `styles.css`**: Never use `!important` or `:has()` (causes Obsidian CSS lint warnings for broad selector invalidation). Scope overrides cleanly under the plugin's root view class and use explicit state classes instead of `:has()`.
 - **Explicit CSS Transitions**: Never use `transition: all`. Always name explicit properties and respect `@media (prefers-reduced-motion: reduce)`.
 - **Obsidian DOM Helpers**: Avoid direct `.style.*` assignments in new TypeScript code; prefer `setCssProps`, `setCssStyles`, and CSS classes.
 - **Async Event Handlers**: Wrap async DOM event listeners in `() => { void (async () => { ... })(); }` to prevent unhandled promise lint warnings.
@@ -28,6 +28,7 @@ Obsidian community plugin (`pure-epub`) — a distraction-free EPUB reader inspi
   npm run build
   grep -c '!important' styles.css || true
   grep -c 'transition: all' styles.css || true
+  grep -c ':has(' styles.css || true
   npm run deploy /Users/Steve/GitHub/Sandbox
   npm run deploy /Users/Steve/GitHub/Phoenix
   ```
@@ -36,7 +37,7 @@ Obsidian community plugin (`pure-epub`) — a distraction-free EPUB reader inspi
 
 ## Release Checklist (Only When Explicitly Approved)
 
-1. Run `npm run build` and verify `0` `!important`, `0` `transition: all`, and `manifest.json` description compliance.
+1. Run `npm run build` and verify `0` `!important`, `0` `transition: all`, `0` `:has()`, no unused symbols or unsafe `any` assignments, and `manifest.json` description compliance.
 2. Bump version `X.Y.Z` in `manifest.json`, `package.json`, `package-lock.json` (root and `packages[""]` if present), and `versions.json` (`"X.Y.Z": "<minAppVersion>"`).
 3. Re-run `npm run build` and deploy to `Sandbox` and `Phoenix`.
 4. Commit, tag `X.Y.Z` (exact SemVer, no `v` prefix), and push `origin main` and `origin X.Y.Z`.
