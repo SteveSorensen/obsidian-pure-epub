@@ -5,6 +5,7 @@
   "minAppVersion": "1.4.0",
   "description": "A distraction-free EPUB reader inspired by Apple Books and Readest, with original typography, two-page spreads, custom themes, and reading goals.",
   "author": "Steve Sorensen",
+  "authorUrl": "https://github.com/SteveSorensen",
   "fundingUrl": "https://buymeacoffee.com/stevesorensen",
   "isDesktopOnly": false
 }
