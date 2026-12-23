@@ -2,6 +2,8 @@
 
 A distraction-free EPUB reader for Obsidian inspired by Apple Books and Readest — open `.epub` books directly in a tab with original publisher typography, two-page spreads, custom themes, and daily reading goals.
 
+[![Buy me a coffee](assets/buy-me-a-coffee.svg)](https://buymeacoffee.com/stevesorensen)
+
 ![Pure EPUB distraction-free reading canvas showing Part I ornament and minimal footer](assets/distraction-free-reading.png)
 
 ## 1. Installation
@@ -60,7 +62,3 @@ Import one or more `.epub` files directly into your vault from the Home view, re
 Have an idea for a new feature or found an EPUB that doesn't render quite right? Open an issue in this repository's **Issues** tab with details (and if possible, a screenshot or the EPUB version).
 
 **Pull requests are not accepted.** To keep the codebase consistent and maintainable, outside pull requests are closed automatically. Please share ideas and improvements as feature requests in **Issues** instead.
-
-If Pure EPUB makes your reading or writing workflow better, you can support ongoing development:
-
-[![Buy me a coffee](assets/buy-me-a-coffee.svg)](https://buymeacoffee.com/stevesorensen)
