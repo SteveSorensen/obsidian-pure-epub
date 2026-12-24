@@ -1,4 +1,4 @@
-import { FileView, TFile, WorkspaceLeaf, setIcon } from "obsidian";
+import { FileView, Platform, TFile, WorkspaceLeaf, setIcon } from "obsidian";
 import { EpubBook } from "./epub";
 import { isPureAiEnabled } from "./aiKit/pureAiCore";
 import { PureEpubAiModal } from "./epubAiModal";
@@ -123,6 +123,17 @@ export class EPUBViewerView extends FileView {
   async onOpen(): Promise<void> {
     this.contentEl.empty();
     this.contentEl.addClass("ev-view-content");
+
+    // Prevent Obsidian Mobile's workspace horizontal swipe gesture from opening
+    // the left/right sidebars while swiping pages or scrubbing inside Pure EPUB.
+    const stopMobileDrawerSwipe = (e: TouchEvent) => {
+      if (!Platform.isMobile && !document.body.classList.contains("is-mobile")) return;
+      e.stopPropagation();
+    };
+    this.registerDomEvent(this.contentEl, "touchstart", stopMobileDrawerSwipe, { passive: true });
+    this.registerDomEvent(this.contentEl, "touchmove", stopMobileDrawerSwipe, { passive: true });
+    this.registerDomEvent(this.contentEl, "touchend", stopMobileDrawerSwipe, { passive: true });
+    this.registerDomEvent(this.contentEl, "touchcancel", stopMobileDrawerSwipe, { passive: true });
 
     this.rootEl = this.contentEl.createDiv({ cls: "ev-root" });
     this.rootEl.setAttribute("tabindex", "0");

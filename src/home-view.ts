@@ -1,4 +1,4 @@
-import { ItemView, TFile, WorkspaceLeaf, setIcon } from "obsidian";
+import { ItemView, Platform, TFile, WorkspaceLeaf, setIcon } from "obsidian";
 import type EPUBViewerPlugin from "./main";
 
 export const EPUB_HOME_VIEW_TYPE = "pure-epub-home-view";
@@ -64,6 +64,14 @@ export class PureEpubHomeView extends ItemView {
 
   async onOpen(): Promise<void> {
     this.contentEl.addClass("ev-home-content");
+    const stopMobileDrawerSwipe = (e: TouchEvent) => {
+      if (!Platform.isMobile && !document.body.classList.contains("is-mobile")) return;
+      e.stopPropagation();
+    };
+    this.registerDomEvent(this.contentEl, "touchstart", stopMobileDrawerSwipe, { passive: true });
+    this.registerDomEvent(this.contentEl, "touchmove", stopMobileDrawerSwipe, { passive: true });
+    this.registerDomEvent(this.contentEl, "touchend", stopMobileDrawerSwipe, { passive: true });
+    this.registerDomEvent(this.contentEl, "touchcancel", stopMobileDrawerSwipe, { passive: true });
     this.render();
   }
 
