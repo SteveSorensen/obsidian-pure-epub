@@ -1,5 +1,7 @@
 import { FileView, TFile, WorkspaceLeaf, setIcon } from "obsidian";
 import { EpubBook } from "./epub";
+import { isPureAiEnabled } from "./aiKit/pureAiCore";
+import { PureEpubAiModal } from "./epubAiModal";
 import { buildChapterSrcdoc, buildOverrideCss, resolveThemePalette } from "./reader-frame";
 import {
   ColumnMode,
@@ -194,6 +196,17 @@ export class EPUBViewerView extends FileView {
     this.subtitleEl = topCenter.createDiv({ cls: "ev-chapter-subtitle" });
 
     const topRight = this.topBarEl.createDiv({ cls: "ev-topbar-group" });
+    if (isPureAiEnabled(this.plugin.settings)) {
+      const aiBtn = topRight.createEl("button", {
+        cls: "ev-icon-btn",
+        attr: { "aria-label": "Pure EPUB AI", title: "Pure EPUB AI (Summarize, Q&A, Mind Map)", type: "button" }
+      });
+      setIcon(aiBtn, "sparkles");
+      aiBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.openAiAssistant();
+      });
+    }
     const aaBtn = topRight.createEl("button", {
       cls: "ev-icon-btn ev-aa-btn",
       text: "Aa",
@@ -438,6 +451,21 @@ export class EPUBViewerView extends FileView {
   private setHudVisible(visible: boolean): void {
     this.hudVisible = visible;
     this.rootEl.toggleClass("ev-hud-visible", visible);
+  }
+
+  private openAiAssistant(): void {
+    if (!this.book || !this.file) return;
+    const chapterText = this.iframeEl?.contentDocument?.body?.innerText?.trim() || "";
+    const selectedText = this.iframeEl?.contentWindow?.getSelection()?.toString()?.trim() || "";
+    const chapterLabel = this.book.getChapterLabel(this.spineIndex) || "";
+    new PureEpubAiModal(this.app, this.plugin, {
+      bookTitle: this.book.metadata.title || this.file.basename,
+      author: this.book.metadata.creator || "",
+      chapterLabel,
+      chapterText,
+      selectedText,
+      epubFilePath: this.file.path,
+    }).open();
   }
 
   public toggleToc(): void {

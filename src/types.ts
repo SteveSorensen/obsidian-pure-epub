@@ -1,3 +1,5 @@
+import { DEFAULT_PURE_AI_MODELS, PureAiProvider, PureAiSkill } from "./aiKit/pureAiTypes";
+
 export type ReaderTheme = "auto" | "light" | "sepia" | "dark" | "custom";
 export type ReaderLayout = "paginated" | "scrolled";
 export type ColumnMode = "auto" | "1" | "2";
@@ -31,6 +33,10 @@ export interface ReaderSettings {
   showFooter: boolean;
   /** Vault-relative destination folder for imported EPUBs (empty = vault root) */
   importFolder: string;
+  aiProvider: PureAiProvider;
+  aiApiKey: string;
+  aiModel: string;
+  aiSkills?: PureAiSkill[];
 }
 
 export interface BookPosition {
@@ -74,7 +80,10 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   marginX: 56,
   marginY: 44,
   showFooter: true,
-  importFolder: ""
+  importFolder: "",
+  aiProvider: "gemini",
+  aiApiKey: "",
+  aiModel: DEFAULT_PURE_AI_MODELS.gemini
 };
 
 export const DEFAULT_GOALS: ReadingGoalsData = {

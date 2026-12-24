@@ -1,6 +1,16 @@
 import { App, Notice, Plugin, PluginSettingTab, Setting, SettingDefinitionItem, TFile, normalizePath } from "obsidian";
 import { EPUB_HOME_VIEW_TYPE, PureEpubHomeView } from "./home-view";
 import {
+  DEFAULT_PURE_AI_MODELS,
+  PureAiModelOption,
+  PureAiProvider,
+} from "./aiKit/pureAiTypes";
+import {
+  isDesktopAiAvailable,
+  listPureAiModels,
+  testPureAiConnection,
+} from "./aiKit/pureAiCore";
+import {
   BookPosition,
   DEFAULT_GOALS,
   DEFAULT_SETTINGS,
@@ -508,5 +518,129 @@ class PureEpubSettingTab extends PluginSettingTab {
             this.plugin.updateSettings({ showFooter: value });
           })
       );
+
+    if (isDesktopAiAvailable()) {
+      new Setting(containerEl).setName("AI Power Features (Desktop Only)").setHeading();
+
+      const currentProvider: PureAiProvider = this.plugin.settings.aiProvider || "gemini";
+      let modelSelectEl: HTMLSelectElement | null = null;
+      let modelSetting: Setting | null = null;
+
+      const populateModels = (models: PureAiModelOption[], loading = false, errMsg = "") => {
+        if (!modelSelectEl || !modelSetting) return;
+        modelSelectEl.empty();
+        const saved = (this.plugin.settings.aiModel || "").trim() || DEFAULT_PURE_AI_MODELS[currentProvider];
+        if (loading) {
+          modelSelectEl.createEl("option", { value: saved, text: "Loading available models..." });
+          modelSetting.setDesc("Fetching live model list from your provider...");
+          return;
+        }
+        if (errMsg) {
+          modelSelectEl.createEl("option", { value: saved, text: `${saved} (default)` });
+          modelSetting.setDesc(`Could not load models: ${errMsg}`);
+          return;
+        }
+        if (models.length === 0) {
+          modelSelectEl.createEl("option", { value: saved, text: `${saved} (default)` });
+          modelSetting.setDesc("Enter your API key above to load available models.");
+          return;
+        }
+        const ids = new Set(models.map((m) => m.id));
+        if (!ids.has(saved)) {
+          modelSelectEl.createEl("option", { value: saved, text: `${saved} (current)` });
+        }
+        for (const m of models) {
+          modelSelectEl.createEl("option", { value: m.id, text: m.label });
+        }
+        modelSelectEl.value = saved;
+        modelSetting.setDesc(`${models.length} models available for ${currentProvider}.`);
+      };
+
+      const fetchModels = async (force = false) => {
+        const key = (this.plugin.settings.aiApiKey || "").trim();
+        if (!key) {
+          populateModels([]);
+          return;
+        }
+        populateModels([], true);
+        try {
+          const list = await listPureAiModels(currentProvider, key, force);
+          populateModels(list);
+        } catch (err) {
+          populateModels([], false, err instanceof Error ? err.message : String(err));
+        }
+      };
+
+      new Setting(containerEl)
+        .setName("AI Provider")
+        .setDesc("Choose which AI provider powers Pure EPUB chapter summaries, Q&A, and Mind Map outlines.")
+        .addDropdown((dd) => {
+          dd.addOption("gemini", "Google Gemini");
+          dd.addOption("openai", "OpenAI");
+          dd.addOption("anthropic", "Anthropic Claude");
+          dd.setValue(currentProvider);
+          dd.onChange((val) => {
+            const next = val as PureAiProvider;
+            this.plugin.updateSettings({
+              aiProvider: next,
+              aiModel: DEFAULT_PURE_AI_MODELS[next],
+            });
+            this.display();
+          });
+        });
+
+      new Setting(containerEl)
+        .setName("API Key")
+        .setDesc("Stored locally in this plugin's settings. Paste a key to unlock the AI button while reading.")
+        .addText((text) => {
+          text.inputEl.type = "password";
+          text
+            .setPlaceholder("Paste API key...")
+            .setValue(this.plugin.settings.aiApiKey || "")
+            .onChange((value) => {
+              this.plugin.updateSettings({ aiApiKey: value.trim() });
+            });
+        });
+
+      modelSetting = new Setting(containerEl)
+        .setName("Model")
+        .setDesc("Available models load automatically after entering your API key.")
+        .addDropdown((dd) => {
+          modelSelectEl = dd.selectEl;
+          dd.onChange((value) => {
+            if (value) this.plugin.updateSettings({ aiModel: value });
+          });
+        })
+        .addExtraButton((btn) =>
+          btn
+            .setIcon("refresh-cw")
+            .setTooltip("Refresh available models")
+            .onClick(() => {
+              void fetchModels(true);
+            })
+        );
+
+      void fetchModels(false);
+
+      const testSetting = new Setting(containerEl)
+        .setName("Test connection")
+        .setDesc("Verify your provider, model, and API key.");
+      const statusEl = testSetting.descEl.createDiv();
+      testSetting.addButton((btn) =>
+        btn
+          .setButtonText("Test API Key")
+          .setCta()
+          .onClick(() => {
+            void (async () => {
+              btn.setDisabled(true);
+              btn.setButtonText("Testing...");
+              const res = await testPureAiConnection(this.plugin.settings);
+              statusEl.setText(res.message);
+              btn.setDisabled(false);
+              btn.setButtonText("Test API Key");
+            })();
+          })
+      );
+    }
   }
 }
