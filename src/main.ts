@@ -1,4 +1,4 @@
-import { App, Notice, Plugin, PluginSettingTab, Setting, SettingDefinitionItem, TFile, normalizePath } from "obsidian";
+import { App, Plugin, PluginSettingTab, Setting, SettingDefinitionItem, TFile, normalizePath } from "obsidian";
 import { EPUB_HOME_VIEW_TYPE, PureEpubHomeView } from "./home-view";
 import {
   DEFAULT_PURE_AI_MODELS,
@@ -338,12 +338,7 @@ export default class EPUBViewerPlugin extends Plugin {
       created.push(createdFile);
     }
 
-    if (created.length === 1) {
-      new Notice(`Imported "${created[0].basename}"`);
-      const leaf = this.app.workspace.getLeaf(false);
-      await leaf.openFile(created[0]);
-    } else if (created.length > 1) {
-      new Notice(`Imported ${created.length} EPUB books`);
+    if (created.length >= 1) {
       const leaf = this.app.workspace.getLeaf(false);
       await leaf.openFile(created[0]);
     }

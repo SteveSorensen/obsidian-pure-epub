@@ -1,4 +1,4 @@
-import { App, Notice, TFile, normalizePath } from "obsidian";
+import { App, TFile, normalizePath } from "obsidian";
 import type EPUBViewerPlugin from "./main";
 import { callPureAiText } from "./aiKit/pureAiCore";
 import { PureAiModal, PureAiModalAction } from "./aiKit/pureAiModal";
@@ -95,7 +95,6 @@ Ground your answer directly in the provided book chapter and selected passage.`;
             icon: "copy",
             onClick: async (md) => {
               await navigator.clipboard.writeText(md);
-              new Notice("Copied AI response to clipboard.");
             },
           },
           {
@@ -119,7 +118,6 @@ Ground your answer directly in the provided book chapter and selected passage.`;
               } else {
                 file = await app.vault.create(notePath, `# ${safeTitle}\n\n${block}`);
               }
-              new Notice(`Saved to "${safeTitle} Notes.md".`);
               close();
               if (file instanceof TFile) {
                 await app.workspace.getLeaf("tab").openFile(file);
