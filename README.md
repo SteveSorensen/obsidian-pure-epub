@@ -1,6 +1,6 @@
 # Pure EPUB
 
-A distraction-free EPUB reader for Obsidian inspired by Apple Books and Readest — open `.epub` books directly in a tab with original publisher typography, two-page spreads, custom themes, and daily reading goals.
+A distraction-free EPUB and ebook reader for Obsidian inspired by Apple Books, Readest, and Kindle — open `.epub` books directly in a tab with original publisher typography, two-page spreads, custom themes, manuscript proofreading tools, and daily reading goals and stats.
 
 [![Buy me a coffee](assets/buy-me-a-coffee.svg)](https://buymeacoffee.com/stevesorensen)
 
@@ -62,3 +62,7 @@ Import one or more `.epub` files directly into your vault from the Home view, re
 Have an idea for a new feature or found an EPUB that doesn't render quite right? Open an issue in this repository's **Issues** tab with details (and if possible, a screenshot or the EPUB version).
 
 **Pull requests are not accepted.** To keep the codebase consistent and maintainable, outside pull requests are closed automatically. Please share ideas and improvements as feature requests in **Issues** instead.
+
+---
+
+**Search keywords:** Obsidian EPUB reader, ebook reader, e-book reader, book reader, Apple Books, Readest, Kindle, Calibre, two-page spread, paginated reader, manuscript proofreading, author previewer, reading tracker, reading goals, reading statistics, reading streak.
