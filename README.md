@@ -65,4 +65,7 @@ Have an idea for a new feature or found an EPUB that doesn't render quite right?
 
 ---
 
+**More from the Pure suite:** Pair Pure EPUB with [**Pure Tasks**](https://github.com/SteveSorensen/obsidian-pure-tasks) (plain-text YAML task manager with Kanban boards, Pomodoro timer, and shopping lists) and [**Pure Node**](https://github.com/SteveSorensen/obsidian-pure-node) (MindNode-style visual mind mapping on plain Markdown).
+All three plugins work standalone in any Obsidian vault and connect automatically when installed together.
+
 **Search keywords:** Obsidian EPUB reader, ebook reader, e-book reader, book reader, Apple Books, Readest, Kindle, Calibre, two-page spread, paginated reader, manuscript proofreading, author previewer, reading tracker, reading goals, reading statistics, reading streak.
