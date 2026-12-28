@@ -259,7 +259,7 @@ export class PureEpubHomeView extends ItemView {
       if (this.confirmingResetShelf) {
         const confirmBtn = shelfActions.createEl("button", {
           cls: "ev-shelf-reset-confirm",
-          text: "Confirm reset",
+          text: "Confirm Reset",
           attr: { type: "button" }
         });
         confirmBtn.addEventListener("click", () => {

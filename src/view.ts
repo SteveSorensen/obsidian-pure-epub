@@ -60,6 +60,33 @@ function parseFrameMessage(raw: unknown): FrameToHostMessage | null {
   }
 }
 
+interface CapacitorStatusBarPlugin {
+  hide?: () => Promise<void> | void;
+  show?: () => Promise<void> | void;
+}
+
+interface CapacitorWindow extends Window {
+  Capacitor?: {
+    Plugins?: {
+      StatusBar?: CapacitorStatusBarPlugin;
+    };
+  };
+}
+
+export function setNativeStatusBarHidden(hidden: boolean): void {
+  const capWin: CapacitorWindow = window;
+  const statusBar = capWin.Capacitor?.Plugins?.StatusBar;
+  if (!statusBar) return;
+  try {
+    const result = hidden ? statusBar.hide?.() : statusBar.show?.();
+    if (result && typeof result.catch === "function") {
+      void result.catch(() => {});
+    }
+  } catch {
+    // Ignore when native StatusBar control is unavailable on this platform
+  }
+}
+
 export const EPUB_VIEW_TYPE = "pure-epub-view";
 
 export class EPUBViewerView extends FileView {
@@ -92,6 +119,8 @@ export class EPUBViewerView extends FileView {
   private appearancePanelEl!: HTMLElement;
   private prevChevronEl!: HTMLButtonElement;
   private nextChevronEl!: HTMLButtonElement;
+  private tocBtnEl!: HTMLButtonElement;
+  private aaBtnEl!: HTMLButtonElement;
 
   private hudVisible = false;
   private tocOpen = false;
@@ -174,12 +203,12 @@ export class EPUBViewerView extends FileView {
     // 3. Floating Frosted-Glass Top Bar
     this.topBarEl = this.rootEl.createDiv({ cls: "ev-topbar" });
     const topLeft = this.topBarEl.createDiv({ cls: "ev-topbar-group" });
-    const tocBtn = topLeft.createEl("button", {
+    this.tocBtnEl = topLeft.createEl("button", {
       cls: "ev-icon-btn",
       attr: { "aria-label": "Table of Contents", title: "Table of Contents (T)", type: "button" }
     });
-    setIcon(tocBtn, "list");
-    tocBtn.addEventListener("click", (e) => {
+    setIcon(this.tocBtnEl, "list");
+    this.tocBtnEl.addEventListener("click", (e) => {
       e.stopPropagation();
       this.toggleToc();
     });
@@ -229,12 +258,12 @@ export class EPUBViewerView extends FileView {
         this.openAiAssistant();
       });
     }
-    const aaBtn = topRight.createEl("button", {
+    this.aaBtnEl = topRight.createEl("button", {
       cls: "ev-icon-btn ev-aa-btn",
       text: "Aa",
       attr: { "aria-label": "Appearance & Typography", title: "Appearance (A)", type: "button" }
     });
-    aaBtn.addEventListener("click", (e) => {
+    this.aaBtnEl.addEventListener("click", (e) => {
       e.stopPropagation();
       this.toggleAppearance();
     });
@@ -247,9 +276,13 @@ export class EPUBViewerView extends FileView {
 
     this.scrubberEl = this.bottomBarEl.createEl("input", {
       cls: "ev-scrubber",
-      attr: { type: "range", min: "0", max: "1000", value: "0" }
+      attr: { type: "range", min: "0", max: "1000", value: "0", "aria-label": "Reading Progress" }
+    });
+    this.scrubberEl.addEventListener("input", () => {
+      this.updateRangeFill(this.scrubberEl);
     });
     this.scrubberEl.addEventListener("change", () => {
+      this.updateRangeFill(this.scrubberEl);
       this.onScrub(Number(this.scrubberEl.value) / 1000);
     });
 
@@ -297,10 +330,14 @@ export class EPUBViewerView extends FileView {
   }
 
   public setImmersiveMode(enabled: boolean): void {
+    const changed = this.immersiveMode !== enabled;
     this.immersiveMode = enabled;
     document.body.toggleClass("ev-immersive-mode", enabled);
     if (this.rootEl) {
       this.rootEl.toggleClass("is-immersive", enabled);
+    }
+    if (changed) {
+      setNativeStatusBarHidden(enabled);
     }
     if (this.focusBtnEl) {
       this.focusBtnEl.empty();
@@ -524,6 +561,7 @@ export class EPUBViewerView extends FileView {
   private setTocOpen(open: boolean): void {
     this.tocOpen = open;
     this.tocDrawerEl.toggleClass("is-open", open);
+    this.tocBtnEl?.toggleClass("is-active", open);
     if (open) {
       this.setHudVisible(true);
       this.highlightActiveToc();
@@ -541,6 +579,7 @@ export class EPUBViewerView extends FileView {
   private setAppearanceOpen(open: boolean): void {
     this.appearanceOpen = open;
     this.appearancePanelEl.toggleClass("is-open", open);
+    this.aaBtnEl?.toggleClass("is-active", open);
     if (open) {
       this.setHudVisible(true);
       this.syncAppearanceControls();
@@ -676,6 +715,7 @@ export class EPUBViewerView extends FileView {
     }
     this.percentInfoEl.setText(`${pct}%`);
     this.scrubberEl.value = String(Math.round(((this.spineIndex + this.chapterProgress) / totalChapters) * 1000));
+    this.updateRangeFill(this.scrubberEl);
 
     // Update minimal always-on reading footer
     const bookPage = this.book.getBookPage(this.spineIndex, this.chapterProgress);
@@ -830,7 +870,7 @@ export class EPUBViewerView extends FileView {
     const leftGroup = currentRow.createSpan({ cls: "ev-toc-current-left" });
     const iconEl = leftGroup.createSpan({ cls: "ev-toc-current-icon" });
     setIcon(iconEl, "book-open");
-    leftGroup.createSpan({ text: "Current position" });
+    leftGroup.createSpan({ text: "Current Position" });
     currentRow.createSpan({ cls: "ev-toc-page ev-toc-current-page", text: String(bookPage) });
     currentRow.addEventListener("click", () => {
       this.setTocOpen(false);
@@ -911,7 +951,7 @@ export class EPUBViewerView extends FileView {
     });
 
     // 2. Layout & Columns
-    const layoutSec = this.appearancePanelEl.createDiv({ cls: "ev-panel-section" });
+    const layoutSec = this.appearancePanelEl.createDiv({ cls: "ev-panel-section ev-panel-divider" });
     layoutSec.createDiv({ cls: "ev-panel-label", text: "Reading Mode" });
     const layoutRow = layoutSec.createDiv({ cls: "ev-segmented" });
     const layouts: { id: ReaderLayout; label: string }[] = [
@@ -951,9 +991,10 @@ export class EPUBViewerView extends FileView {
     }
 
     // 3. Font Family
-    const fontSec = this.appearancePanelEl.createDiv({ cls: "ev-panel-section" });
+    const fontSec = this.appearancePanelEl.createDiv({ cls: "ev-panel-section ev-panel-divider" });
     fontSec.createDiv({ cls: "ev-panel-label", text: "Font" });
-    const fontSelect = fontSec.createEl("select", { cls: "ev-select", attr: { "data-control": "fontFamily" } });
+    const fontWrap = fontSec.createDiv({ cls: "ev-select-wrap" });
+    const fontSelect = fontWrap.createEl("select", { cls: "ev-select", attr: { "data-control": "fontFamily" } });
     for (const [key, info] of Object.entries(FONT_PRESET_STACKS) as [FontPreset, { label: string }][]) {
       fontSelect.createEl("option", { value: key, text: info.label });
     }
@@ -962,6 +1003,8 @@ export class EPUBViewerView extends FileView {
       this.plugin.updateSettings({ fontFamily: fontSelect.value as FontPreset });
       this.pushStyleUpdate();
     });
+    const fontChevron = fontWrap.createSpan({ cls: "ev-select-chevron", attr: { "aria-hidden": "true" } });
+    setIcon(fontChevron, "chevron-down");
 
     // 4. Font Size
     this.createSliderControl(
@@ -1024,13 +1067,15 @@ export class EPUBViewerView extends FileView {
     );
 
     // 8. Reading Footer Toggle
-    const footerSec = this.appearancePanelEl.createDiv({ cls: "ev-panel-section" });
+    const footerSec = this.appearancePanelEl.createDiv({ cls: "ev-panel-section ev-panel-divider" });
     const toggleRow = footerSec.createEl("label", { cls: "ev-toggle-row" });
     toggleRow.createSpan({ cls: "ev-panel-label", text: "Reading Footer" });
-    const footerCheck = toggleRow.createEl("input", {
-      cls: "ev-toggle-check",
+    const switchWrap = toggleRow.createSpan({ cls: "ev-switch" });
+    const footerCheck = switchWrap.createEl("input", {
+      cls: "ev-switch-input",
       attr: { type: "checkbox", "data-control": "showFooter" }
     });
+    switchWrap.createSpan({ cls: "ev-switch-track" });
     footerCheck.checked = s.showFooter;
     footerCheck.addEventListener("change", () => {
       this.plugin.updateSettings({ showFooter: footerCheck.checked });
@@ -1078,9 +1123,18 @@ export class EPUBViewerView extends FileView {
     });
     input.addEventListener("input", () => {
       const num = Number(input.value);
+      this.updateRangeFill(input);
       valSpan.setText(formatValue(num));
       onChange(num);
     });
+  }
+
+  private updateRangeFill(input: HTMLInputElement): void {
+    const min = Number(input.min || "0");
+    const max = Number(input.max || "100");
+    const val = Number(input.value || "0");
+    const pct = max > min ? Math.max(0, Math.min(100, ((val - min) / (max - min)) * 100)) : 0;
+    input.setCssProps({ "--ev-fill": `${pct.toFixed(1)}%` });
   }
 
   private syncAppearanceControls(): void {
@@ -1117,7 +1171,10 @@ export class EPUBViewerView extends FileView {
     const setSlider = (key: string, num: number, label: string) => {
       const input = this.appearancePanelEl.querySelector<HTMLInputElement>(`[data-control="${key}"]`);
       const val = this.appearancePanelEl.querySelector<HTMLElement>(`[data-value-for="${key}"]`);
-      if (input) input.value = String(num);
+      if (input) {
+        input.value = String(num);
+        this.updateRangeFill(input);
+      }
       if (val) val.setText(label);
     };
 

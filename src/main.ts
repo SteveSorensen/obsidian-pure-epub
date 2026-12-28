@@ -18,7 +18,7 @@ import {
   ReaderSettings,
   ReadingGoalsData
 } from "./types";
-import { EPUB_VIEW_TYPE, EPUBViewerView } from "./view";
+import { EPUB_VIEW_TYPE, EPUBViewerView, setNativeStatusBarHidden } from "./view";
 
 const TRACK_INTERVAL_MS = 15000;
 const IDLE_TIMEOUT_MS = 120000;
@@ -122,7 +122,10 @@ export default class EPUBViewerPlugin extends Plugin {
     this.registerEvent(
       this.app.workspace.on("active-leaf-change", (leaf) => {
         if (!leaf || !(leaf.view instanceof EPUBViewerView)) {
-          document.body.removeClass("ev-immersive-mode");
+          if (document.body.hasClass("ev-immersive-mode")) {
+            document.body.removeClass("ev-immersive-mode");
+            setNativeStatusBarHidden(false);
+          }
         }
       })
     );
@@ -136,7 +139,10 @@ export default class EPUBViewerPlugin extends Plugin {
   }
 
   onunload(): void {
-    document.body.removeClass("ev-immersive-mode");
+    if (document.body.hasClass("ev-immersive-mode")) {
+      document.body.removeClass("ev-immersive-mode");
+      setNativeStatusBarHidden(false);
+    }
     if (this.saveTimer !== null) {
       window.clearTimeout(this.saveTimer);
     }

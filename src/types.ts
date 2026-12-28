@@ -6,10 +6,18 @@ export type ColumnMode = "auto" | "1" | "2";
 
 export type FontPreset =
   | "book"
+  | "newYork"
   | "charter"
   | "iowan"
+  | "baskerville"
+  | "athelas"
   | "georgia"
   | "palatino"
+  | "avenir"
+  | "avenirNext"
+  | "seravek"
+  | "optima"
+  | "helvetica"
   | "sans";
 
 export interface ReaderSettings {
@@ -122,9 +130,17 @@ export interface EpubMetadata {
 
 export const FONT_PRESET_STACKS: Record<FontPreset, { label: string; css: string | null }> = {
   book: { label: "Book Default", css: null },
+  newYork: { label: "New York", css: "'New York', ui-serif, Georgia, serif" },
   charter: { label: "Charter", css: "'Charter', 'Bitstream Charter', Georgia, serif" },
   iowan: { label: "Iowan Old Style", css: "'Iowan Old Style', 'Palatino Linotype', Georgia, serif" },
+  baskerville: { label: "Baskerville", css: "'Baskerville', 'Baskerville Old Face', Georgia, serif" },
+  athelas: { label: "Athelas", css: "'Athelas', Georgia, serif" },
   georgia: { label: "Georgia", css: "Georgia, 'Times New Roman', serif" },
   palatino: { label: "Palatino", css: "Palatino, 'Palatino Linotype', 'Book Antiqua', serif" },
+  avenir: { label: "Avenir", css: "'Avenir', 'Avenir Next', -apple-system, BlinkMacSystemFont, sans-serif" },
+  avenirNext: { label: "Avenir Next", css: "'Avenir Next', 'Avenir', -apple-system, BlinkMacSystemFont, sans-serif" },
+  seravek: { label: "Seravek", css: "'Seravek', -apple-system, BlinkMacSystemFont, sans-serif" },
+  optima: { label: "Optima", css: "'Optima', 'Segoe UI', sans-serif" },
+  helvetica: { label: "Helvetica Neue", css: "'Helvetica Neue', Helvetica, Arial, sans-serif" },
   sans: { label: "System Sans", css: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif" }
 };
