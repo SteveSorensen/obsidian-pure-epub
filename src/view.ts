@@ -96,6 +96,8 @@ export class EPUBViewerView extends FileView {
   private hudVisible = false;
   private tocOpen = false;
   private appearanceOpen = false;
+  private immersiveMode = false;
+  private focusBtnEl: HTMLButtonElement | null = null;
   private messageHandler: (e: MessageEvent) => void;
   private keyHandler: (e: KeyboardEvent) => void;
   private themeObserver: MutationObserver | null = null;
@@ -207,6 +209,15 @@ export class EPUBViewerView extends FileView {
     this.subtitleEl = topCenter.createDiv({ cls: "ev-chapter-subtitle" });
 
     const topRight = this.topBarEl.createDiv({ cls: "ev-topbar-group" });
+    this.focusBtnEl = topRight.createEl("button", {
+      cls: "ev-icon-btn",
+      attr: { "aria-label": "Focus Mode", title: "Focus Mode (Hide Tab Bar)", type: "button" }
+    });
+    setIcon(this.focusBtnEl, "maximize");
+    this.focusBtnEl.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.toggleImmersiveMode();
+    });
     if (isPureAiEnabled(this.plugin.settings)) {
       const aiBtn = topRight.createEl("button", {
         cls: "ev-icon-btn",
@@ -285,7 +296,33 @@ export class EPUBViewerView extends FileView {
     this.applyChromeTheme();
   }
 
+  public setImmersiveMode(enabled: boolean): void {
+    this.immersiveMode = enabled;
+    document.body.toggleClass("ev-immersive-mode", enabled);
+    if (this.rootEl) {
+      this.rootEl.toggleClass("is-immersive", enabled);
+    }
+    if (this.focusBtnEl) {
+      this.focusBtnEl.empty();
+      setIcon(this.focusBtnEl, enabled ? "minimize" : "maximize");
+      this.focusBtnEl.toggleClass("is-active", enabled);
+      this.focusBtnEl.setAttribute(
+        "title",
+        enabled ? "Exit Focus Mode" : "Focus Mode (Hide Tab Bar)"
+      );
+      this.focusBtnEl.setAttribute(
+        "aria-label",
+        enabled ? "Exit Focus Mode" : "Focus Mode"
+      );
+    }
+  }
+
+  public toggleImmersiveMode(): void {
+    this.setImmersiveMode(!this.immersiveMode);
+  }
+
   async onClose(): Promise<void> {
+    this.setImmersiveMode(false);
     window.removeEventListener("message", this.messageHandler);
     this.rootEl?.removeEventListener("keydown", this.keyHandler);
     this.themeObserver?.disconnect();

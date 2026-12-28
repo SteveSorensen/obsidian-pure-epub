@@ -98,6 +98,17 @@ export default class EPUBViewerPlugin extends Plugin {
     });
 
     this.addCommand({
+      id: "toggle-focus-mode",
+      name: "Toggle Immersive Focus Mode",
+      checkCallback: (checking) => {
+        const view = this.app.workspace.getActiveViewOfType(EPUBViewerView);
+        if (!view) return false;
+        if (!checking) view.toggleImmersiveMode();
+        return true;
+      }
+    });
+
+    this.addCommand({
       id: "reset-book-defaults",
       name: "Reset Typography to Book Defaults",
       checkCallback: (checking) => {
@@ -108,6 +119,14 @@ export default class EPUBViewerPlugin extends Plugin {
       }
     });
 
+    this.registerEvent(
+      this.app.workspace.on("active-leaf-change", (leaf) => {
+        if (!leaf || !(leaf.view instanceof EPUBViewerView)) {
+          document.body.removeClass("ev-immersive-mode");
+        }
+      })
+    );
+
     // Track active reading time every 15 seconds while a Pure EPUB view is active and non-idle
     this.registerInterval(
       window.setInterval(() => {
@@ -117,6 +136,7 @@ export default class EPUBViewerPlugin extends Plugin {
   }
 
   onunload(): void {
+    document.body.removeClass("ev-immersive-mode");
     if (this.saveTimer !== null) {
       window.clearTimeout(this.saveTimer);
     }

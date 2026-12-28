@@ -1830,3 +1830,32 @@
   height: 14px;
 }
 /* === PURE-AI-KIT END === */
+
+/* ==================== IMMERSIVE FOCUS MODE ==================== */
+body.ev-immersive-mode .workspace-tab-header-container,
+body.ev-immersive-mode .view-header,
+body.ev-immersive-mode .status-bar,
+body.ev-immersive-mode .workspace-ribbon,
+body.ev-immersive-mode .mobile-navbar {
+  display: none;
+}
+
+body.ev-immersive-mode .app-container,
+body.ev-immersive-mode .workspace,
+body.ev-immersive-mode .workspace-split,
+body.ev-immersive-mode .workspace-tabs,
+body.ev-immersive-mode .workspace-tab-container,
+body.ev-immersive-mode .workspace-leaf,
+body.ev-immersive-mode .workspace-leaf-content {
+  padding-top: 0;
+  margin-top: 0;
+  border-top: none;
+}
+
+.ev-root.is-immersive .ev-topbar {
+  top: calc(10px + env(safe-area-inset-top, 0px));
+}
+
+.ev-root.is-immersive .ev-toc-drawer {
+  padding-top: env(safe-area-inset-top, 0px);
+}
