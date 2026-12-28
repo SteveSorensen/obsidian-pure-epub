@@ -164,7 +164,7 @@ Ground your answer directly in the provided book chapter and selected passage.`;
                 active: true,
                 state: { file: file.path },
               });
-              app.workspace.revealLeaf(leaf);
+              await app.workspace.revealLeaf(leaf);
             },
           });
         }

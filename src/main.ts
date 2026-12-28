@@ -425,7 +425,7 @@ class PureEpubSettingTab extends PluginSettingTab {
   }
 
   override getSettingDefinitions(): SettingDefinitionItem[] {
-    return [
+    const items: SettingDefinitionItem[] = [
       {
         name: "Daily reading goal (minutes)",
         desc: "Target reading time per day for your streak and Reading Goals ring.",
@@ -459,90 +459,8 @@ class PureEpubSettingTab extends PluginSettingTab {
         }
       }
     ];
-  }
-
-  override getControlValue(key: string): unknown {
-    switch (key) {
-      case "dailyGoalMinutes":
-        return this.plugin.goals.dailyGoalMinutes;
-      case "importFolder":
-        return this.plugin.settings.importFolder;
-      case "showFooter":
-        return this.plugin.settings.showFooter;
-      default:
-        return undefined;
-    }
-  }
-
-  override setControlValue(key: string, value: unknown): void {
-    switch (key) {
-      case "dailyGoalMinutes": {
-        const parsed = typeof value === "number" ? value : Number(value);
-        if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 600) {
-          this.plugin.setDailyGoalMinutes(parsed);
-        }
-        break;
-      }
-      case "importFolder": {
-        if (typeof value === "string") {
-          this.plugin.updateSettings({ importFolder: value.trim() });
-        }
-        break;
-      }
-      case "showFooter": {
-        if (typeof value === "boolean") {
-          this.plugin.updateSettings({ showFooter: value });
-        }
-        break;
-      }
-    }
-  }
-
-  display(): void {
-    const { containerEl } = this;
-    containerEl.empty();
-
-    new Setting(containerEl)
-      .setName("Daily reading goal (minutes)")
-      .setDesc("Target reading time per day for your streak and Reading Goals ring.")
-      .addText((text) =>
-        text
-          .setPlaceholder("30")
-          .setValue(String(this.plugin.goals.dailyGoalMinutes))
-          .onChange((value) => {
-            const parsed = Number(value);
-            if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 600) {
-              this.plugin.setDailyGoalMinutes(parsed);
-            }
-          })
-      );
-
-    new Setting(containerEl)
-      .setName("Default import folder")
-      .setDesc("Vault folder where imported EPUB files are copied (leave blank for vault root).")
-      .addText((text) =>
-        text
-          .setPlaceholder("Books")
-          .setValue(this.plugin.settings.importFolder)
-          .onChange((value) => {
-            this.plugin.updateSettings({ importFolder: value.trim() });
-          })
-      );
-
-    new Setting(containerEl)
-      .setName("Show reading footer")
-      .setDesc("Display remaining chapter time/pages and book page count along the bottom edge while reading.")
-      .addToggle((toggle) =>
-        toggle
-          .setValue(this.plugin.settings.showFooter)
-          .onChange((value) => {
-            this.plugin.updateSettings({ showFooter: value });
-          })
-      );
 
     if (isDesktopAiAvailable()) {
-      new Setting(containerEl).setName("AI Power Features (Desktop Only)").setHeading();
-
       const currentProvider: PureAiProvider = this.plugin.settings.aiProvider || "gemini";
       let modelSelectEl: HTMLSelectElement | null = null;
       let modelSetting: Setting | null = null;
@@ -592,76 +510,136 @@ class PureEpubSettingTab extends PluginSettingTab {
         }
       };
 
-      new Setting(containerEl)
-        .setName("AI Provider")
-        .setDesc("Choose which AI provider powers Pure EPUB chapter summaries, Q&A, and Mind Map outlines.")
-        .addDropdown((dd) => {
-          dd.addOption("gemini", "Google Gemini");
-          dd.addOption("openai", "OpenAI");
-          dd.addOption("anthropic", "Anthropic Claude");
-          dd.setValue(currentProvider);
-          dd.onChange((val) => {
-            const next = val as PureAiProvider;
-            this.plugin.updateSettings({
-              aiProvider: next,
-              aiModel: DEFAULT_PURE_AI_MODELS[next],
-            });
-            this.display();
-          });
+      items.push({
+        type: "group",
+        heading: "AI Power Features (Desktop Only)",
+        items: [
+          {
+            name: "AI Provider",
+            desc: "Choose which AI provider powers Pure EPUB chapter summaries, Q&A, and Mind Map outlines.",
+            control: {
+              type: "dropdown",
+              key: "aiProvider",
+              defaultValue: "gemini",
+              options: {
+                gemini: "Google Gemini",
+                openai: "OpenAI",
+                anthropic: "Anthropic Claude"
+              }
+            }
+          },
+          {
+            name: "API Key",
+            desc: "Stored locally in this plugin's settings. Paste a key to unlock the AI button while reading.",
+            render: (setting: Setting) => {
+              setting.addText((text) => {
+                text.inputEl.type = "password";
+                text
+                  .setPlaceholder("Paste API key...")
+                  .setValue(this.plugin.settings.aiApiKey || "")
+                  .onChange((value) => {
+                    this.plugin.updateSettings({ aiApiKey: value.trim() });
+                  });
+              });
+            }
+          },
+          {
+            name: "Model",
+            desc: "Available models load automatically after entering your API key.",
+            render: (setting: Setting) => {
+              modelSetting = setting;
+              setting
+                .addDropdown((dd) => {
+                  modelSelectEl = dd.selectEl;
+                  dd.onChange((value) => {
+                    if (value) this.plugin.updateSettings({ aiModel: value });
+                  });
+                })
+                .addExtraButton((btn) =>
+                  btn
+                    .setIcon("refresh-cw")
+                    .setTooltip("Refresh available models")
+                    .onClick(() => {
+                      void fetchModels(true);
+                    })
+                );
+              void fetchModels(false);
+            }
+          },
+          {
+            name: "Test connection",
+            desc: "Verify your provider, model, and API key.",
+            render: (setting: Setting) => {
+              const statusEl = setting.descEl.createDiv();
+              setting.addButton((btn) =>
+                btn
+                  .setButtonText("Test API Key")
+                  .setCta()
+                  .onClick(() => {
+                    void (async () => {
+                      btn.setDisabled(true);
+                      btn.setButtonText("Testing...");
+                      const res = await testPureAiConnection(this.plugin.settings);
+                      statusEl.setText(res.message);
+                      btn.setDisabled(false);
+                      btn.setButtonText("Test API Key");
+                    })();
+                  })
+              );
+            }
+          }
+        ]
+      });
+    }
+
+    return items;
+  }
+
+  override getControlValue(key: string): unknown {
+    switch (key) {
+      case "dailyGoalMinutes":
+        return this.plugin.goals.dailyGoalMinutes;
+      case "importFolder":
+        return this.plugin.settings.importFolder;
+      case "showFooter":
+        return this.plugin.settings.showFooter;
+      case "aiProvider":
+        return this.plugin.settings.aiProvider || "gemini";
+      default:
+        return undefined;
+    }
+  }
+
+  override setControlValue(key: string, value: unknown): void {
+    switch (key) {
+      case "dailyGoalMinutes": {
+        const parsed = typeof value === "number" ? value : Number(value);
+        if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 600) {
+          this.plugin.setDailyGoalMinutes(parsed);
+        }
+        break;
+      }
+      case "importFolder": {
+        if (typeof value === "string") {
+          this.plugin.updateSettings({ importFolder: value.trim() });
+        }
+        break;
+      }
+      case "showFooter": {
+        if (typeof value === "boolean") {
+          this.plugin.updateSettings({ showFooter: value });
+        }
+        break;
+      }
+      case "aiProvider": {
+        const next = value as PureAiProvider;
+        this.plugin.updateSettings({
+          aiProvider: next,
+          aiModel: DEFAULT_PURE_AI_MODELS[next]
         });
-
-      new Setting(containerEl)
-        .setName("API Key")
-        .setDesc("Stored locally in this plugin's settings. Paste a key to unlock the AI button while reading.")
-        .addText((text) => {
-          text.inputEl.type = "password";
-          text
-            .setPlaceholder("Paste API key...")
-            .setValue(this.plugin.settings.aiApiKey || "")
-            .onChange((value) => {
-              this.plugin.updateSettings({ aiApiKey: value.trim() });
-            });
-        });
-
-      modelSetting = new Setting(containerEl)
-        .setName("Model")
-        .setDesc("Available models load automatically after entering your API key.")
-        .addDropdown((dd) => {
-          modelSelectEl = dd.selectEl;
-          dd.onChange((value) => {
-            if (value) this.plugin.updateSettings({ aiModel: value });
-          });
-        })
-        .addExtraButton((btn) =>
-          btn
-            .setIcon("refresh-cw")
-            .setTooltip("Refresh available models")
-            .onClick(() => {
-              void fetchModels(true);
-            })
-        );
-
-      void fetchModels(false);
-
-      const testSetting = new Setting(containerEl)
-        .setName("Test connection")
-        .setDesc("Verify your provider, model, and API key.");
-      const statusEl = testSetting.descEl.createDiv();
-      testSetting.addButton((btn) =>
-        btn
-          .setButtonText("Test API Key")
-          .setCta()
-          .onClick(() => {
-            void (async () => {
-              btn.setDisabled(true);
-              btn.setButtonText("Testing...");
-              const res = await testPureAiConnection(this.plugin.settings);
-              statusEl.setText(res.message);
-              btn.setDisabled(false);
-              btn.setButtonText("Test API Key");
-            })();
-          })
-      );
+        this.update();
+        break;
+      }
     }
   }
 }
