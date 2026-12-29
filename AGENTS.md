@@ -39,7 +39,7 @@ Obsidian community plugin (`pure-epub`) — a distraction-free EPUB reader inspi
   npm run deploy /Users/Steve/GitHub/Phoenix
   ```
 - **Git Workflow (Non-Negotiable)**: Never run `git add`, `git commit`, or `git push` in `PureEPUB` or `Phoenix` unless Steve explicitly asks.
-- **iPad Test Cycle**: When Steve asks to test on iPad, deploy to `Phoenix`, then commit and push **Phoenix only** (leaving `PureEPUB` uncommitted until testing finishes).
+- **iPad Test Cycle (Sticky Session Mode)**: Whenever Steve mentions testing on iPad (e.g., "testing on iPad", "I'm on iPad"), treat it as active for **all subsequent turns in that session**: after every build, deploy to **both** `Sandbox` and `Phoenix`, then `git add`, `git commit`, and `git push` **only** `.obsidian/plugins/pure-epub/{main.js,manifest.json,styles.css}` in **Phoenix** (never unrelated vault changes, and leave `PureEPUB` uncommitted until testing finishes).
 
 ## Publish-Ready Repo Standard
 
