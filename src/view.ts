@@ -153,7 +153,7 @@ export class EPUBViewerView extends FileView {
 
   async onOpen(): Promise<void> {
     this.contentEl.empty();
-    this.contentEl.addClass("ev-view-content");
+    this.contentEl.addClass("ev-view-content", "brazzai-scope");
 
     // Prevent Obsidian Mobile's workspace horizontal swipe gesture from opening
     // the left/right sidebars while swiping pages or scrubbing inside Pure EPUB.

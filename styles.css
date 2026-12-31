@@ -1,3 +1,556 @@
+/* === BRAZZAI-COMPONENTS START === */
+/* Generated from StyleGuide v1.0.0 (Components) — DO NOT HAND-EDIT; run npm run build in StyleGuide */
+/* Shared Brazzai Reusable Component Primitives (Obsidian & Web)
+ * Scoped cleanly under .brazzai-scope so existing app styles remain untouched until opted in.
+ */
+
+.brazzai-scope .bz-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: var(--bz-accent);
+  color: var(--text-on-accent, #ffffff);
+  font-size: var(--bz-text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: opacity var(--bz-dur-fast) var(--bz-ease), transform var(--bz-dur-fast) var(--bz-ease);
+}
+
+.brazzai-scope .bz-btn-primary:hover {
+  opacity: 0.92;
+}
+
+.brazzai-scope .bz-btn-primary:active {
+  transform: scale(0.98);
+}
+
+.brazzai-scope .bz-tb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--bz-border-subtle);
+  background: var(--bz-surface-elevated);
+  color: var(--text-normal, var(--bz-text-primary));
+  font-size: var(--bz-text-control);
+  font-weight: 500;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--bz-dur-std) var(--bz-ease), border-color var(--bz-dur-std) var(--bz-ease);
+}
+
+@media (hover: hover) {
+  .brazzai-scope .bz-tb-btn:hover {
+    background: var(--bz-surface-hover);
+  }
+}
+
+.brazzai-scope .bz-header-icon-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted, var(--bz-text-muted));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--bz-dur-std) var(--bz-ease), color var(--bz-dur-std) var(--bz-ease);
+}
+
+.brazzai-scope .bz-header-icon-btn svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.75;
+  flex-shrink: 0;
+}
+
+@media (hover: hover) {
+  .brazzai-scope .bz-header-icon-btn:hover {
+    background: var(--bz-surface-hover);
+    color: var(--text-normal, var(--bz-text-primary));
+  }
+}
+
+.brazzai-scope .bz-header-icon-btn.is-active {
+  background: var(--bz-surface-active);
+  color: var(--bz-accent);
+}
+
+.brazzai-scope .bz-view-popover {
+  width: 296px;
+  padding: 14px;
+  border-radius: var(--bz-radius-lg);
+  background: var(--bz-surface-elevated);
+  border: 1px solid var(--bz-border-hairline);
+  box-shadow: var(--bz-shadow-popover);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.brazzai-scope .bz-pop-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--bz-radius-md);
+  background: var(--bz-surface-sidebar);
+  border: 1px solid var(--bz-border-hairline);
+}
+
+.brazzai-scope .bz-pop-tab {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted, var(--bz-text-muted));
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 8px;
+  border-radius: 7px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--bz-dur-std) var(--bz-ease), color var(--bz-dur-std) var(--bz-ease);
+}
+
+.brazzai-scope .bz-pop-tab.is-active {
+  background: var(--bz-surface-elevated);
+  color: var(--text-normal, var(--bz-text-primary));
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.brazzai-scope .bz-pop-section-title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text-normal, var(--bz-text-primary));
+}
+
+.brazzai-scope .bz-layout-tray {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--bz-surface-tray);
+}
+
+.brazzai-scope .bz-layout-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px 6px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted, var(--bz-text-muted));
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--bz-dur-std) var(--bz-ease), color var(--bz-dur-std) var(--bz-ease);
+}
+
+.brazzai-scope .bz-layout-tile.is-active {
+  background: var(--bz-surface-elevated);
+  color: var(--text-normal, var(--bz-text-primary));
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.brazzai-scope .bz-pop-divider {
+  height: 1px;
+  background: var(--bz-border-hairline);
+  margin: 2px 0;
+}
+
+.brazzai-scope .bz-tool-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.brazzai-scope .bz-tool-btn {
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--bz-border-subtle);
+  background: var(--bz-surface-elevated);
+  color: var(--text-muted, var(--bz-text-muted));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--bz-dur-fast) var(--bz-ease), color var(--bz-dur-fast) var(--bz-ease), border-color var(--bz-dur-fast) var(--bz-ease);
+}
+
+.brazzai-scope .bz-tool-btn.is-active {
+  background: var(--bz-surface-tray);
+  border-color: var(--text-muted, var(--bz-text-muted));
+  color: var(--text-normal, var(--bz-text-primary));
+}
+
+.brazzai-scope .bz-sidebar-section-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 10px 4px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--bz-text-sm);
+  font-weight: 600;
+  color: var(--text-muted, var(--bz-text-muted));
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: color var(--bz-dur-fast) var(--bz-ease);
+}
+
+/* Segmented Toggle Bar (common multi-option pill control) */
+.brazzai-scope .bz-segmented-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--bz-radius-md);
+  background: var(--bz-control-track);
+}
+
+.brazzai-scope .bz-segmented-bar button.bz-segmented-btn {
+  flex: 1;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted, var(--bz-text-muted));
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 6px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--bz-dur-std) var(--bz-ease), color var(--bz-dur-std) var(--bz-ease), box-shadow var(--bz-dur-std) var(--bz-ease);
+}
+
+.brazzai-scope .bz-segmented-bar button.bz-segmented-btn.is-active {
+  background: var(--bz-surface-elevated);
+  color: var(--text-normal, var(--bz-text-primary));
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+/* Tactile Pill Switch (immune to Obsidian native checkbox overrides) */
+.brazzai-scope .bz-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 24px;
+}
+
+.brazzai-scope .bz-switch input.bz-switch-input[type="checkbox"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  appearance: none;
+  -webkit-appearance: none;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.brazzai-scope .bz-switch .bz-switch-track {
+  position: relative;
+  width: 42px;
+  height: 24px;
+  border-radius: var(--bz-radius-pill);
+  background-color: var(--bz-control-track);
+  border: 1px solid var(--bz-border-hairline);
+  transition: background-color 180ms var(--bz-ease), border-color 180ms var(--bz-ease);
+}
+
+.brazzai-scope .bz-switch .bz-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--bz-radius-pill);
+  background-color: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);
+  transition: transform 180ms var(--bz-ease);
+}
+
+/* Categorical Rainbow Color-Wheel Swatch */
+.brazzai-scope .bz-swatch-wheel {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--bz-radius-pill);
+  border: 1px solid var(--bz-border-subtle);
+  background: conic-gradient(
+    var(--bz-palette-red),
+    var(--bz-palette-orange),
+    var(--bz-palette-yellow),
+    var(--bz-palette-green),
+    var(--bz-palette-blue),
+    var(--bz-palette-purple),
+    var(--bz-palette-red)
+  );
+  flex-shrink: 0;
+}
+
+/* Responsive Board Canvas (individually scrollable columns, pinned headers) */
+.brazzai-scope .bz-board {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  height: var(--bz-board-height, 100%);
+  min-height: 280px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 4px;
+}
+
+.brazzai-scope .bz-board-col {
+  position: relative;
+  flex: 1 1 var(--bz-board-col-min, 210px);
+  min-width: var(--bz-board-col-min, 210px);
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+  min-height: 0;
+  padding: 10px 8px 8px;
+  border-radius: var(--bz-radius-lg);
+  background: var(--bz-surface-subtle);
+  border: 1px solid var(--bz-border-hairline);
+  transition: border-color var(--bz-dur-fast) var(--bz-ease), background-color var(--bz-dur-fast) var(--bz-ease);
+}
+
+.brazzai-scope .bz-board-col.is-drag-over {
+  border-color: var(--bz-accent);
+  background: var(--bz-surface-active);
+}
+
+.brazzai-scope .bz-board-col-head {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 8px;
+  font-size: var(--bz-text-sm);
+  font-weight: 600;
+  color: var(--text-normal, var(--bz-text-primary));
+}
+
+.brazzai-scope .bz-board-col-count {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-muted, var(--bz-text-muted));
+}
+
+.brazzai-scope .bz-board-cards {
+  flex: 1 1 auto;
+  min-height: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px 2px 6px;
+}
+
+.brazzai-scope .bz-switch input.bz-switch-input[type="checkbox"]:checked + .bz-switch-track {
+  background-color: var(--bz-accent);
+  border-color: var(--bz-accent);
+}
+
+.brazzai-scope .bz-switch input.bz-switch-input[type="checkbox"]:checked + .bz-switch-track::after {
+  transform: translateX(18px);
+}
+
+.brazzai-scope.bz-no-glass .bz-glass-bar,
+.brazzai-scope.bz-no-glass .bz-view-popover {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brazzai-scope .bz-btn-primary,
+  .brazzai-scope .bz-tb-btn,
+  .brazzai-scope .bz-header-icon-btn,
+  .brazzai-scope .bz-pop-tab,
+  .brazzai-scope .bz-layout-tile,
+  .brazzai-scope .bz-tool-btn,
+  .brazzai-scope .bz-sidebar-section-btn {
+    transition: none;
+  }
+}
+/* === BRAZZAI-COMPONENTS END === */
+
+/* === BRAZZAI-TOKENS START === */
+/* Generated from StyleGuide v1.0.0 (Obsidian) — DO NOT HAND-EDIT; run npm run build in StyleGuide */
+/* Scope under your plugin root class alongside .brazzai-scope */
+.brazzai-scope {
+  --bz-base: var(--font-text-size, 16px);
+  --bz-text-title: calc(var(--bz-base) * 1.375);
+  --bz-text-heading: calc(var(--bz-base) * 0.9375);
+  --bz-text-body: calc(var(--bz-base) * 0.9375);
+  --bz-text-sm: calc(var(--bz-base) * 0.8125);
+  --bz-text-control: calc(var(--bz-base) * 0.78125);
+  --bz-text-micro: calc(var(--bz-base) * 0.6875);
+
+  /* Tier 1 — Base Color Palette */
+  --bz-green: #2C7D3B;
+  --bz-yellow: #FBE918;
+  --bz-orange: #EA6A12;
+  --bz-red: #D63638;
+  --bz-purple: #6B3ECC;
+  --bz-blue: #1A4BA8;
+  --bz-teal: #0D9488;
+  --bz-pink: #DB2777;
+  --bz-white: #FFFFFF;
+  --bz-gray50: #F7F8FA;
+  --bz-gray100: #ECEFF3;
+  --bz-gray400: #9CA3AF;
+  --bz-gray500: #64748B;
+  --bz-gray700: #475569;
+  --bz-gray900: #0F172A;
+  --bz-ink: #121418;
+  --bz-black: #000000;
+  --bz-palette-green: var(--bz-green);
+  --bz-palette-yellow: var(--bz-yellow);
+  --bz-palette-orange: var(--bz-orange);
+  --bz-palette-red: var(--bz-red);
+  --bz-palette-purple: var(--bz-purple);
+  --bz-palette-blue: var(--bz-blue);
+
+  /* Tier 2 — Semantic Roles */
+  --bz-accent: var(--interactive-accent, var(--bz-black));
+  --bz-danger: var(--bz-red);
+  --bz-warning: var(--bz-yellow);
+  --bz-success: var(--bz-green);
+  --bz-surface-canvas: var(--background-primary);
+  --bz-surface-subtle: var(--background-secondary);
+  --bz-surface-tray: color-mix(in srgb, var(--background-secondary) 88%, var(--background-primary));
+  --bz-surface-sidebar: color-mix(in srgb, var(--background-secondary) 97%, #000000 2.5%);
+  --bz-sidebar-fg: var(--text-normal);
+  --bz-sidebar-fg-muted: var(--text-muted);
+  --bz-sidebar-hover: color-mix(in srgb, var(--text-normal) 4.5%, transparent);
+  --bz-sidebar-active-bg: color-mix(in srgb, var(--bz-accent) 12%, transparent);
+  --bz-sidebar-active-fg: var(--bz-accent);
+  --bz-surface-elevated: var(--background-primary);
+  --bz-glass-base: 252, 251, 249;
+  --bz-surface-glass: rgba(var(--bz-glass-base), 0.88);
+  --bz-surface-glass-popover: rgba(var(--bz-glass-base), 0.95);
+  --bz-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  --bz-control-track: rgba(28, 28, 30, 0.08);
+  --bz-preset-paper-bg: #F9F6EE;
+  --bz-preset-paper-surface: #F4F1EA;
+  --bz-preset-paper-fg: #1D1D1F;
+  --bz-preset-sepia-bg: #EFE3CC;
+  --bz-preset-sepia-fg: #3B2D1F;
+  --bz-preset-sepia-dark-bg: #262420;
+  --bz-surface-hover: color-mix(in srgb, var(--text-normal) 4.5%, transparent);
+  --bz-surface-active: color-mix(in srgb, var(--bz-accent) 12%, transparent);
+
+  --bz-border-hairline: color-mix(in srgb, var(--background-modifier-border) 62%, transparent);
+  --bz-border-subtle: color-mix(in srgb, var(--background-modifier-border) 82%, transparent);
+
+  --bz-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04), 0 0 0 1px color-mix(in srgb, var(--text-normal) 5%, transparent);
+  --bz-shadow-float: 0 1px 2px rgba(0, 0, 0, 0.05), 0 8px 24px rgba(0, 0, 0, 0.09);
+  --bz-shadow-popover: 0 14px 36px -6px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.05), 0 0 0 1px color-mix(in srgb, var(--text-normal) 7%, transparent);
+  --bz-shadow-modal: 0 24px 60px -12px rgba(0, 0, 0, 0.24), 0 0 0 1px color-mix(in srgb, var(--text-normal) 8%, transparent);
+
+  --bz-radius-sm: 6px;
+  --bz-radius-md: 10px;
+  --bz-radius-lg: 14px;
+  --bz-radius-pill: 9999px;
+
+  --bz-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --bz-dur-fast: 120ms;
+  --bz-dur-std: 140ms;
+  --bz-dur-pop: 200ms;
+  -webkit-font-smoothing: antialiased;
+}
+
+.theme-dark .brazzai-scope {
+  --bz-green: #44B25A;
+  --bz-yellow: #FBE918;
+  --bz-orange: #FB8C2E;
+  --bz-red: #F05658;
+  --bz-purple: #9A72F2;
+  --bz-blue: #4A88F5;
+  --bz-teal: #14B8A6;
+  --bz-pink: #F472B6;
+  --bz-white: #FFFFFF;
+  --bz-gray50: #2B303B;
+  --bz-gray100: #181B22;
+  --bz-gray400: #A8B5C8;
+  --bz-gray500: #94A3B8;
+  --bz-gray700: #DCE3EE;
+  --bz-gray900: #F8FAFC;
+  --bz-ink: #121418;
+  --bz-black: #0E1014;
+  --bz-danger: var(--bz-red);
+  --bz-surface-tray: color-mix(in srgb, var(--background-secondary) 94%, #000000 6%);
+  --bz-surface-sidebar: color-mix(in srgb, var(--background-secondary) 86%, #000000 14%);
+  --bz-surface-elevated: color-mix(in srgb, var(--background-primary) 92%, #ffffff 8%);
+  --bz-glass-base: 32, 35, 42;
+  --bz-surface-glass: rgba(var(--bz-glass-base), 0.86);
+  --bz-surface-glass-popover: rgba(var(--bz-glass-base), 0.94);
+  --bz-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --bz-control-track: rgba(255, 255, 255, 0.07);
+  --bz-surface-hover: color-mix(in srgb, var(--text-normal) 6%, transparent);
+  --bz-surface-active: color-mix(in srgb, var(--bz-accent) 18%, transparent);
+  --bz-border-hairline: color-mix(in srgb, var(--background-modifier-border) 75%, transparent);
+  --bz-shadow-float: 0 2px 6px rgba(0, 0, 0, 0.32), 0 12px 32px rgba(0, 0, 0, 0.42);
+}
+
+.brazzai-scope.is-sidebar-dark,
+.brazzai-scope .is-sidebar-dark {
+  --bz-sidebar-fg: #F8FAFC;
+  --bz-sidebar-fg-muted: rgba(248, 250, 252, 0.62);
+  --bz-sidebar-hover: rgba(255, 255, 255, 0.09);
+  --bz-sidebar-active-bg: rgba(255, 255, 255, 0.16);
+  --bz-sidebar-active-fg: #FFFFFF;
+}
+
+.brazzai-scope.bz-no-glass {
+  --bz-surface-glass: var(--bz-surface-elevated);
+  --bz-surface-glass-popover: var(--bz-surface-elevated);
+  --bz-glass-highlight: none;
+}
+
+.brazzai-scope.is-monochrome {
+  --bz-accent: var(--text-normal);
+  --bz-surface-active: var(--bz-surface-hover);
+}
+/* === BRAZZAI-TOKENS END === */
+
 /* Pure EPUB — Apple Books & Readest-inspired clean reading chrome */
 
 .ev-hidden-file-input {
@@ -21,24 +574,24 @@
   overflow: hidden;
   outline: none;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-interface);
-  --ev-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --ev-glass-bg: rgba(252, 251, 249, 0.88);
-  --ev-glass-popover-bg: rgba(252, 251, 249, 0.95);
-  --ev-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.72);
-  --ev-control-track: rgba(28, 28, 30, 0.08);
-  --ev-control-hover: rgba(28, 28, 30, 0.07);
-  --ev-shadow-float: 0 1px 2px rgba(0, 0, 0, 0.05), 0 8px 24px rgba(0, 0, 0, 0.09);
-  --ev-shadow-popover: 0 2px 6px rgba(0, 0, 0, 0.06), 0 16px 40px rgba(0, 0, 0, 0.14);
+  --ev-ease: var(--bz-ease, cubic-bezier(0.22, 1, 0.36, 1));
+  --ev-glass-bg: var(--bz-surface-glass, rgba(252, 251, 249, 0.88));
+  --ev-glass-popover-bg: var(--bz-surface-glass-popover, rgba(252, 251, 249, 0.95));
+  --ev-glass-highlight: var(--bz-glass-highlight, inset 0 1px 0 rgba(255, 255, 255, 0.72));
+  --ev-control-track: var(--bz-control-track, rgba(28, 28, 30, 0.08));
+  --ev-control-hover: var(--bz-surface-hover, rgba(28, 28, 30, 0.07));
+  --ev-shadow-float: var(--bz-shadow-float, 0 1px 2px rgba(0, 0, 0, 0.05), 0 8px 24px rgba(0, 0, 0, 0.09));
+  --ev-shadow-popover: var(--bz-shadow-popover, 0 2px 6px rgba(0, 0, 0, 0.06), 0 16px 40px rgba(0, 0, 0, 0.14));
 }
 
 .ev-root.ev-dark {
-  --ev-glass-bg: rgba(28, 28, 30, 0.86);
-  --ev-glass-popover-bg: rgba(28, 28, 30, 0.94);
-  --ev-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.09);
-  --ev-control-track: rgba(255, 255, 255, 0.11);
-  --ev-control-hover: rgba(255, 255, 255, 0.1);
-  --ev-shadow-float: 0 2px 6px rgba(0, 0, 0, 0.32), 0 12px 32px rgba(0, 0, 0, 0.42);
-  --ev-shadow-popover: 0 4px 12px rgba(0, 0, 0, 0.36), 0 20px 48px rgba(0, 0, 0, 0.52);
+  --ev-glass-bg: var(--bz-surface-glass, rgba(28, 28, 30, 0.86));
+  --ev-glass-popover-bg: var(--bz-surface-glass-popover, rgba(28, 28, 30, 0.94));
+  --ev-glass-highlight: var(--bz-glass-highlight, inset 0 1px 0 rgba(255, 255, 255, 0.09));
+  --ev-control-track: var(--bz-control-track, rgba(255, 255, 255, 0.11));
+  --ev-control-hover: var(--bz-surface-hover, rgba(255, 255, 255, 0.1));
+  --ev-shadow-float: var(--bz-shadow-float, 0 2px 6px rgba(0, 0, 0, 0.32), 0 12px 32px rgba(0, 0, 0, 0.42));
+  --ev-shadow-popover: var(--bz-shadow-popover, 0 4px 12px rgba(0, 0, 0, 0.36), 0 20px 48px rgba(0, 0, 0, 0.52));
 }
 
 .ev-stage {
@@ -99,7 +652,7 @@
   background: var(--ev-glass-bg);
   backdrop-filter: blur(18px) saturate(160%);
   -webkit-backdrop-filter: blur(18px) saturate(160%);
-  color: var(--ev-fg, #1d1d1f);
+  color: var(--ev-fg, var(--text-normal));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -130,7 +683,7 @@
   top: 12px;
   left: 16px;
   right: 16px;
-  height: 46px;
+  height: 52px;
   padding: 0 10px;
   border-radius: 14px;
   border: 1px solid var(--ev-border, rgba(0, 0, 0, 0.08));
@@ -166,8 +719,13 @@
 .ev-topbar-title-wrap {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
   text-align: center;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .ev-book-title {
@@ -175,6 +733,7 @@
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--ev-fg);
+  max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -183,10 +742,10 @@
 .ev-chapter-subtitle {
   font-size: 12px;
   color: var(--ev-muted);
+  max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-top: 1px;
 }
 
 .workspace-leaf-content[data-type="pure-epub-view"] .ev-root button.ev-icon-btn {
@@ -654,12 +1213,17 @@
   height: 24px;
 }
 
-.ev-switch-input {
+.ev-root .ev-switch input.ev-switch-input[type="checkbox"] {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  appearance: none;
+  -webkit-appearance: none;
   opacity: 0;
   cursor: pointer;
   z-index: 2;

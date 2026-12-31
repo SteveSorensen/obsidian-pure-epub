@@ -63,7 +63,7 @@ export class PureEpubHomeView extends ItemView {
   }
 
   async onOpen(): Promise<void> {
-    this.contentEl.addClass("ev-home-content");
+    this.contentEl.addClass("ev-home-content", "brazzai-scope");
     const stopMobileDrawerSwipe = (e: TouchEvent) => {
       if (!Platform.isMobile && !document.body.classList.contains("is-mobile")) return;
       e.stopPropagation();

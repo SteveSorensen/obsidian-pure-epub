@@ -19,7 +19,7 @@ Obsidian community plugin (`pure-epub`) — a distraction-free EPUB reader inspi
 - **UI Consistency & Copy**:
   - Use **Title Case** for custom menus, popovers, and context actions.
   - Ensure crisp typography, layout, and touch interactions on both desktop and iPad/mobile (`body.is-mobile`).
-- **Shared Pure AI Kit (`src/aiKit/`)**: Canonical shared AI core, modal UI, editable Skills manager, and CSS live in `/Users/Steve/GitHub/PureKit/ai/`. Edit there and run `node /Users/Steve/GitHub/PureKit/sync.mjs` to sync identically across `PureTasks`, `PureNode`, and `PureEPUB` (never hand-diverge `src/aiKit/`).
+- **Shared Pure AI Kit (`src/aiKit/`)**: Canonical shared AI core, modal UI, editable Skills manager, and CSS live in `/Users/Steve/GitHub/StyleGuide/kits/ai/`. Edit there and run `node /Users/Steve/GitHub/StyleGuide/scripts/sync-ai-kit.mjs --apply --repo PureEPUB` (or omit `--repo` to sync all plugins; never hand-diverge `src/aiKit/`).
 - **Manifest Compliance**: Keep `manifest.json` `description` under 250 characters and never include the word `"Obsidian"`.
 
 ## README & Assets Standards
@@ -40,6 +40,7 @@ Obsidian community plugin (`pure-epub`) — a distraction-free EPUB reader inspi
   npm run deploy /Users/Steve/GitHub/Phoenix
   ```
 - **Git Workflow (Non-Negotiable)**: Never run `git add`, `git commit`, or `git push` in `PureEPUB` or `Phoenix` unless Steve explicitly asks.
+- **Mac Test Cycle (Sticky Session Mode)**: Whenever Steve mentions testing on Mac (e.g., "testing on Mac", "I'm on Mac"), treat it as active for **all subsequent turns in that session**: after every build, deploy locally to **both** `Sandbox` and `Phoenix` (`npm run deploy /Users/Steve/GitHub/Sandbox` and `npm run deploy /Users/Steve/GitHub/Phoenix`), and do **not** `git add`, `git commit`, or `git push` in `Phoenix` or `PureEPUB` (no pull needed on Mac).
 - **iPad Test Cycle (Sticky Session Mode)**: Whenever Steve mentions testing on iPad (e.g., "testing on iPad", "I'm on iPad"), treat it as active for **all subsequent turns in that session**: after every build, deploy to **both** `Sandbox` and `Phoenix`, then `git add`, `git commit`, and `git push` **only** `.obsidian/plugins/pure-epub/{main.js,manifest.json,styles.css}` in **Phoenix** (never unrelated vault changes, and leave `PureEPUB` uncommitted until testing finishes).
 
 ## Publish-Ready Repo Standard
