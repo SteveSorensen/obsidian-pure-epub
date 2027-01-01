@@ -413,7 +413,8 @@
 
 /* === BRAZZAI-TOKENS START === */
 /* Generated from StyleGuide v1.0.0 (Obsidian) — DO NOT HAND-EDIT; run npm run build in StyleGuide */
-/* Scope under your plugin root class alongside .brazzai-scope */
+/* Define --bz-* custom properties on body and .brazzai-scope so Obsidian modals, body-mounted popovers, and settings tabs inherit them too. */
+body,
 .brazzai-scope {
   --bz-base: var(--font-text-size, 16px);
   --bz-text-title: calc(var(--bz-base) * 1.375);
@@ -494,9 +495,13 @@
   --bz-dur-fast: 120ms;
   --bz-dur-std: 140ms;
   --bz-dur-pop: 200ms;
+}
+
+.brazzai-scope {
   -webkit-font-smoothing: antialiased;
 }
 
+body.theme-dark,
 .theme-dark .brazzai-scope {
   --bz-green: #44B25A;
   --bz-yellow: #FBE918;
